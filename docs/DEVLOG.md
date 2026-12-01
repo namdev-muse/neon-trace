@@ -1,5 +1,17 @@
 # Neon Trace — devlog
 
+## v0.2.0 — M2 chamber craft (2026-12-01)
+
+Twelve chambers now: the full difficulty curve from First Trace (par 7) to Final Circuit (par 19), solver pars strictly increasing with no cliff. Live at https://namdev-muse.github.io/neon-trace/.
+
+**What's new**:
+- 9 new hand-crafted chambers (Double Fork, Serpentine, Crossroads, Twin Spines, The Gauntlet, Triple Fork, Labyrinth, Overload, Final Circuit), each with its own layout, wire mix, core count (3–5) and par. Budgets sit at par+2 throughout.
+- New exact solver: the M1 level-order BFS over rotation vectors ran out of memory on the larger chambers (4^n states). Replaced with branch and bound — an upper-bound win built from per-core min-cost paths, proven optimal by a dominator forced-taps lower bound (tiles that dominate a core must satisfy fixed side constraints in every winning vector) plus a per-core Dijkstra bound. On the shipped tree-shaped chambers the bound certifies par at the root; the whole 12-chamber bot suite now runs in under a second.
+- Chamber-design rule learned from the bound: cores must touch only their own branch tile, and branch tiles must not sit adjacent to other path tiles — pairwise adjacency creates alternate routes that weaken both the proof and (in the real game) the puzzle's forced decisions. Three chambers (Gauntlet, Labyrinth, Final Circuit) were redesigned around this rule.
+- Gates on all 12: solver clears in exactly par; random-tap 0/50 per chamber; spam-one-tile 0; no-input never wins. Smoke suite grew to 124 checks.
+
+**Honest limits**: budgets at par+2 are deliberately tight — one overshot tile (3 extra taps to come back around) can make a chamber unwinnable; restart is the recovery. Whether late chambers (par 17–19) feel fair to a first-time human hand is exactly what the live playtest spread checks.
+
 ## v0.1.0 — M1 core (2026-12-01, local build)
 
 First build of Neon Trace, game #22 in the sprint chain (the 2D game of the current loop). Built locally by the Neon Magnet finale run; the GitHub repo, Pages deploy and live FUN playtest land at the first milestone run.
