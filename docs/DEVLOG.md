@@ -1,5 +1,24 @@
 # Neon Trace — devlog
 
+## v1.0.0 — full release (2026-12-02)
+
+Neon Trace 1.0 is live at https://namdev-muse.github.io/neon-trace/ — the release build of the sprint: all six milestones complete, every one playtested FUN in a real browser before it shipped.
+
+**What's in 1.0**:
+- 12 hand-crafted chambers (First Trace → Final Circuit) with solver-verified pars in a strict difficulty curve (par 7 → 19, budgets just above par), each with its own layout, fork/branch routing, core placement and accent.
+- **Endless Trace**: seeded scaling chambers (grid 5×5 → 9×8, cores 2 → 5+, budgets par+3 → par+2) grown under the campaign's no-shortcut rule and certified by the exact branch-and-bound solver before dealing; every clear banks its score, running out of moves ends the run, best run score/depth saved live.
+- Per-chamber best scores with S/A/B clear ranks, shown as badges on the chamber cards and the clear screen; the clear screen names both S gates with actuals ("cleared in 7 moves (par 7) in 0:51 (S ≤ 1:00)").
+- Feel tier: power-flow pulses streaming along live routes, newly-powered tile flashes, eased wire-spin, full feedback bundles for every event (tap / core / clear / fail / denied — denied always names its reason), HUD that shows current run state only with low-moves tension cues, generative music that lifts as cores light, particles / trauma shake / hit-stop.
+- Robustness: FPS guard (render scale steps down under sustained low fps), accessibility toggles (shake / flash / music / text size / contrast), settings performance readout, portrait framing tuned so the grid never slides under the HUD.
+
+**Gates**: smoke 192/192; bot gates — the exact solver clears all 12 chambers at par and rides 8 Endless depths, while random-tap / spam-one-tile / no-input bots clear nothing; headless render check + focused probes green; size sweep at 1280×720 / 2560×1080 / 1080×2340 inspected by eye. Final live playthrough GO before the v1.0.0 tag.
+
+**Known issues (honest list, none game-breaking)**:
+- Endless depths past 2 are bot-verified (solver rides 8 depths) rather than hand-verified — depth 1–2 were hand-cleared in live playtests.
+- S-rank par times are tight by design (e.g. C1: 0:51 of a 1:00 gate playing carefully) — the gate is now printed on the clear screen instead of implied.
+- Portrait keeps starfield bands top/bottom (inherent to a square-ish grid in a tall viewport); the grid itself clears the HUD.
+- Play with an existing save continues at the highest unlocked chamber (by design).
+
 ## v0.5.0 — M5 polish & robustness (2026-12-02)
 
 Polish pass: the HUD now reads like a live instrument panel, not a scoreboard. Live at https://namdev-muse.github.io/neon-trace/.
