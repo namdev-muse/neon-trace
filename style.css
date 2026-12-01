@@ -57,6 +57,19 @@ body.high-contrast #hud .hud-left, body.high-contrast #hud .hud-center, body.hig
   100% { transform: scale(1); }
 }
 .hud-pulse { animation: hudPulse 0.35s ease-out; display: inline-block; }
+/* M5 low-moves tension: the moves readout itself warns — amber at
+   ≤3 left, magenta pulse at ≤1 — so the endgame reads without
+   staring at the bar (M3 caveat). */
+@keyframes movesWarnPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+#hud-moves.moves-warn { color: #ffb13d; }
+#hud-moves.moves-low { color: var(--magenta); animation: movesWarnPulse 0.9s ease-in-out infinite; display: inline-block; }
+/* M5 S-rank transparency: time colour vs par time. */
+#hud-time.time-fast { color: var(--gold); }
+#hud-time.time-slow { color: var(--muted); }
+#hud-time.time-b { color: var(--magenta); }
 #hud-hint { color: var(--gold); font-size: 0.85em; }
 #hud-toast {
   position: fixed; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%);
@@ -143,5 +156,5 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--cyan); f
   #hud-moves-bar { width: 240px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  button, .panel > * { transition: none; animation: none; }
+  button, .panel > *, #hud-moves.moves-low { transition: none; animation: none; }
 }

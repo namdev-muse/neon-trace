@@ -1,4 +1,4 @@
-// Neon Trace v0.4.0 — pure simulation core (no DOM, no Canvas).
+// Neon Trace v0.5.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon circuit-routing puzzle: a power source sits on a grid of
 // wire tiles, cores and blockers. The ONE mechanic: tap a wire tile to
@@ -22,7 +22,7 @@
 // propagation and the solver give identical results for identical
 // inputs. No randomness in the sim itself.
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const DIRS = [
   { name: 'N', x: 0, y: -1 },

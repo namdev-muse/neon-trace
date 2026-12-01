@@ -1,4 +1,4 @@
-// Neon Trace v0.4.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Trace v0.5.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 // M3 feel & juice: power-flow pulses along live routes, newly-powered
 // tile flashes, full feedback bundles for every event (tap / core /
@@ -8,6 +8,11 @@
 // endlessChamber), session score banked per clear, best score/depth
 // saved; per-chamber S/A/B ranks saved + shown on cards and the
 // complete screen.
+// M5 polish: HUD shows current run state only (never a stale max),
+// low-moves tension cues, S-rank time transparency (par time on the
+// clear screen + time colour vs par), dynamic HUD hint, portrait
+// framing tuned for the stacked HUD, accessibility toggles asserted
+// in the render check.
 import {
   VERSION, CHAMBERS, chamberById, startRun, createRun, tapTile,
   solve, solveFrom, rankFor, coresLit, connectionsFor, DIRS,
@@ -79,6 +84,9 @@ const sfx = {
   core() { tone(880, 0.14, 'sine', 0.22); tone(1320, 0.18, 'sine', 0.16, 0.06); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.09)); },
   lose() { tone(220, 0.3, 'sawtooth', 0.18); tone(147, 0.4, 'sawtooth', 0.16, 0.12); },
+  // M5 low-moves tension: a short warning blip when the budget
+  // closes to 3 and again at 1 (one-shot per run).
+  lowMoves() { tone(740, 0.09, 'square', 0.12); tone(740, 0.09, 'square', 0.12, 0.12); },
 };
 const CHORDS = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 164.8, 196], [196, 246.9, 293.7]];
 function musicLift() {
@@ -157,6 +165,10 @@ const state = {
   cursor: { x: 0, y: 0 },
   hover: null, // {x,y} pointer cell (desktop readability; never an oracle)
   prevPowered: new Set(), // powered keys before the last tap (flash diff)
+  // M5 low-moves tension: one-shot warnings per run so the budget
+  // closing in is felt, not just seen (M3 caveat).
+  warnedLow3: false,
+  warnedLow1: false,
 };
 const feel = {
   trauma: 0, timeScale: 1, slowMoT: 0, hitStopT: 0,
@@ -284,6 +296,8 @@ function beginRun(run) {
   state.cursor = { ...run.chamber.rotatable[0] };
   state.hover = null;
   state.prevPowered = new Set(run.powered);
+  state.warnedLow3 = false;
+  state.warnedLow1 = false;
   clearTransient();
   resetVisTurns(run);
   showScreen(null);
@@ -397,9 +411,11 @@ function endRun() {
       $('complete-score').textContent = endless
         ? `Score ${run.score} · Run total ${state.endless.totalScore}`
         : 'Score ' + run.score;
+      // M5 S-rank transparency: name both S gates (par moves AND par
+      // time) with the run's actuals, so the rank is never opaque.
       $('complete-detail').textContent = endless
-        ? `Depth ${state.endless.depth} cleared in ${run.moves} moves (par ${run.chamber.parMoves}) · best run ${save.endless.bestScore}`
-        : `${run.chamber.name} cleared in ${run.moves} moves (par ${run.chamber.parMoves})`;
+        ? `Depth ${state.endless.depth} cleared in ${run.moves} moves (par ${run.chamber.parMoves}) in ${formatTime(run.time)} (S ≤ ${formatTime(run.chamber.parTime)}) · best run ${save.endless.bestScore}`
+        : `${run.chamber.name} cleared in ${run.moves} moves (par ${run.chamber.parMoves}) in ${formatTime(run.time)} (S ≤ ${formatTime(run.chamber.parTime)})`;
       const parts = run.scoreParts;
       $('complete-parts').textContent = parts
         ? `Clear ${parts.clear} + Cores ${parts.cores} + Efficiency ${parts.efficiency} + Time ${parts.time} = ${run.score}`
@@ -448,7 +464,9 @@ function formatTime(t) {
 function updateHud(pulse = false) {
   const run = state.run;
   if (!run) return;
-  // HUD shows current chamber state only (Tide lesson).
+  // M5 HUD readability: shows current run state only — chamber, cores
+  // lit now, moves left now, time now, score now. Never a stale max
+  // or best (Tide lesson); bests live on the menu/cards, not the HUD.
   $('hud-chamber').textContent = (state.mode === 'endless' && state.endless)
     ? `Endless · Depth ${state.endless.depth}`
     : `Chamber ${run.chamber.id}: ${run.chamber.name}`;
@@ -469,7 +487,30 @@ function updateHud(pulse = false) {
   fill.style.width = `${Math.max(0, (left / run.chamber.budget) * 100)}%`;
   fill.classList.toggle('low', left <= 1);
   fill.classList.toggle('warn', left <= 3 && left > 1);
-  $('hud-time').textContent = `Time ${formatTime(run.time)}`;
+  // M5 low-moves tension: the readout itself warns (amber pulse at
+  // ≤3, magenta pulse at ≤1) and a one-shot toast + blip fires as
+  // the budget closes, so the endgame is felt (M3 caveat).
+  movesEl.classList.toggle('moves-warn', left <= 3 && left > 1);
+  movesEl.classList.toggle('moves-low', left <= 1 && run.phase === 'playing');
+  if (run.phase === 'playing' && left === 3 && !state.warnedLow3) {
+    state.warnedLow3 = true;
+    sfx.lowMoves();
+    toast('3 moves left — plan the route.', 2400);
+  }
+  if (run.phase === 'playing' && left === 1 && !state.warnedLow1) {
+    state.warnedLow1 = true;
+    sfx.lowMoves();
+    toast('Last move — make it count.', 2400);
+  }
+  const timeEl = $('hud-time');
+  timeEl.textContent = `Time ${formatTime(run.time)}`;
+  // M5 S-rank transparency: time colour vs par time — gold while an
+  // S is still on, muted past par, magenta in B territory (>1.5×par
+  // with slack moves spent). The clear screen names the numbers.
+  const parTime = run.chamber.parTime;
+  timeEl.classList.toggle('time-fast', run.time <= parTime);
+  timeEl.classList.toggle('time-slow', run.time > parTime && run.time <= parTime * 1.5);
+  timeEl.classList.toggle('time-b', run.time > parTime * 1.5);
   const scoreEl = $('hud-score');
   // Endless HUD score = banked session total + this chamber's live score.
   const shownScore = (state.mode === 'endless' && state.endless)
@@ -480,6 +521,18 @@ function updateHud(pulse = false) {
     scoreEl.textContent = scoreText;
     if (pulse) hudPulse('hud-score');
   }
+  // M5 dynamic hint: current-state guidance only (never names the
+  // next rotation — position/state, no oracle).
+  const hintEl = $('hud-hint');
+  const coresLeft = run.chamber.cores.length - coresLit(run);
+  let hintText = 'Tap a wire to rotate it';
+  if (run.phase === 'playing') {
+    if (left <= 1) hintText = 'Last move — make it count';
+    else if (left <= 3) hintText = 'Low moves — plan the route';
+    else if (coresLeft === 1) hintText = '1 core to light';
+    else if (coresLeft > 1) hintText = `${coresLeft} cores to light`;
+  }
+  if (hintEl.textContent !== hintText) hintEl.textContent = hintText;
 }
 
 // ------------------------------------------------------------------ input
@@ -681,16 +734,19 @@ function computeLayout(chamber) {
   const W = canvas.width;
   const H = canvas.height;
   const portrait = H > W;
-  // Portrait framing: trim side padding to grow the cells and centre
-  // the chamber below the HUD. On menu screens the demo chamber uses
-  // the full height so the live game reads around the panel.
+  // Portrait framing (M5 tuned): trim side padding to grow the cells
+  // and centre the chamber below the HUD. On menu screens the demo
+  // chamber uses the full height so the live game reads around the
+  // panel. While playing in portrait the HUD stacks into three pills
+  // (style.css ≤700px), so reserve more top space than the menu demo
+  // needs — the grid must never slide under the HUD or the toast.
   const menuMode = state.phase === 'menu' || state.phase === 'chambers' || state.phase === 'howto' || state.phase === 'settings';
   const sidePad = portrait ? 0.4 : 1;
   const bottomReserve = menuMode ? 0 : Math.round(H * 0.04);
   const cell = Math.floor(Math.min(W / (chamber.cols + sidePad), (H - bottomReserve) / (chamber.rows + 2.2)));
   const gw = cell * chamber.cols;
   const gh = cell * chamber.rows;
-  const hudReserve = portrait ? Math.round(H * 0.14) : 0;
+  const hudReserve = portrait ? Math.round(H * (menuMode ? 0.14 : 0.20)) : 0;
   const oy = portrait
     ? hudReserve + (H - hudReserve - bottomReserve - gh) / 2
     : (H - bottomReserve - gh) / 2 + cell * 0.4;
@@ -1050,9 +1106,16 @@ function frame(now) {
     state.run.time += dt;
     // HUD clock ticks with the run (current state only — resets with
     // every chamber; text set only when the displayed second changes).
+    // M5: colour vs par time updates with the second (S transparency).
     const timeText = `Time ${formatTime(state.run.time)}`;
     const timeEl = $('hud-time');
-    if (timeEl.textContent !== timeText) timeEl.textContent = timeText;
+    if (timeEl.textContent !== timeText) {
+      timeEl.textContent = timeText;
+      const parTime = state.run.chamber.parTime;
+      timeEl.classList.toggle('time-fast', state.run.time <= parTime);
+      timeEl.classList.toggle('time-slow', state.run.time > parTime && state.run.time <= parTime * 1.5);
+      timeEl.classList.toggle('time-b', state.run.time > parTime * 1.5);
+    }
     if (state.autopilot) {
       state.autopilotTimer -= rawDt;
       if (state.autopilotTimer <= 0) {
