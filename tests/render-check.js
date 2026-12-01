@@ -1,4 +1,4 @@
-// Neon Trace v0.3.0 — headless browser render check.
+// Neon Trace v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M3 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chambers
@@ -128,7 +128,9 @@ try {
   check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 chambers (M2)', await page.evaluate(() => window.__trace.chambers().length === 12));
-  check('hook reports version 0.3.0', await page.evaluate(() => window.__trace.version === '0.3.0'));
+  check('hook reports version 0.4.0', await page.evaluate(() => window.__trace.version === '0.4.0'));
+  check('menu offers Endless Trace (M4)', await page.evaluate(() =>
+    !!document.getElementById('btn-endless') && /Endless/.test(document.getElementById('btn-endless').textContent)));
   const demo1 = await page.evaluate(() => window.__trace.info());
   check('live demo runs behind the menu (powered source, cores present)', demo1.poweredCount >= 1 && demo1.total >= 2, JSON.stringify(demo1));
   await page.waitForTimeout(4500);
@@ -247,6 +249,56 @@ try {
     window.__trace.feel().fxCounts.fail >= 1 &&
     !document.getElementById('gameover').classList.contains('hidden') &&
     /Out of Moves/.test(document.getElementById('gameover-title').textContent)));
+
+  // M4 Endless Trace: seeded run, banked score, depth descent, run-over.
+  await page.evaluate(() => window.__trace.startEndless(42));
+  await page.waitForFunction(() => window.__trace.state.phase === 'playing' && window.__trace.state.mode === 'endless', null, { timeout: 10000 });
+  check('M4 Endless starts at depth 1 with HUD label', await page.evaluate(() =>
+    /Endless · Depth 1/.test(document.getElementById('hud-chamber').textContent) &&
+    window.__trace.info().endless.depth === 1));
+  await page.evaluate(() => window.__trace.autopilot(true));
+  await shot(page, 'endless-1280x720.png');
+  await page.waitForFunction(() => window.__trace.state.phase === 'complete', null, { timeout: 90000 });
+  check('M4 autopilot clears endless depth 1; complete screen banks the run', await page.evaluate(() =>
+    /Depth 1 Clear/.test(document.getElementById('complete-title').textContent) &&
+    /Run total \d+/.test(document.getElementById('complete-score').textContent) &&
+    /RANK [SAB]/.test(document.getElementById('complete-rank').textContent)),
+    await page.evaluate(() => document.getElementById('complete-score').textContent));
+  check('M4 endless best score/depth saved on clear', await page.evaluate(() =>
+    window.__trace.save.endless.bestScore > 0 && window.__trace.save.endless.bestDepth >= 1),
+    JSON.stringify(await page.evaluate(() => window.__trace.save.endless)));
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.__trace.state.phase === 'playing' && window.__trace.info().endless.depth === 2, null, { timeout: 10000 });
+  check('M4 Next descends to depth 2', await page.evaluate(() =>
+    /Endless · Depth 2/.test(document.getElementById('hud-chamber').textContent)));
+  // Waste depth 2's budget spamming one wire: the run must end.
+  await page.evaluate(() => {
+    const t = window.__trace.state.run.chamber.rotatable[0];
+    const budget = window.__trace.state.run.chamber.budget;
+    for (let i = 0; i < budget + 2; i++) window.__trace.tap(t.x, t.y);
+  });
+  await page.waitForFunction(() => window.__trace.state.phase === 'gameover', null, { timeout: 10000 });
+  check('M4 running out of moves ends the run with a summary', await page.evaluate(() =>
+    /Run Over — Depth 2/.test(document.getElementById('gameover-title').textContent) &&
+    /best \d+/.test(document.getElementById('gameover-detail').textContent) &&
+    /New Run/.test(document.getElementById('btn-retry').textContent)),
+    await page.evaluate(() => document.getElementById('gameover-detail').textContent));
+  await page.evaluate(() => window.__trace.quitToMenu());
+  await page.waitForFunction(() => window.__trace.state.phase === 'menu', null, { timeout: 5000 });
+  check('M4 quitting Endless returns to campaign menu state', await page.evaluate(() =>
+    window.__trace.state.mode === 'campaign' && window.__trace.state.endless === null));
+  check('M4 menu shows the endless best', await page.evaluate(() =>
+    /Endless best \d+/.test(document.getElementById('menu-best').textContent)),
+    await page.evaluate(() => document.getElementById('menu-best').textContent));
+  // M4 ranks: the chamber-1 card carries its saved RANK badge.
+  await page.click('#btn-chambers');
+  await page.waitForFunction(() => !document.getElementById('chambers').classList.contains('hidden'), null, { timeout: 5000 });
+  check('M4 chamber card shows saved best + RANK badge', await page.evaluate(() => {
+    const card = document.querySelectorAll('#chamber-grid .level-card')[0];
+    return /Best \d+/.test(card.textContent) && /RANK [SAB]/.test(card.textContent);
+  }), await page.evaluate(() => document.querySelectorAll('#chamber-grid .level-card')[0].textContent));
+  await page.click('#btn-chambers-back');
+  await page.waitForFunction(() => window.__trace.state.phase === 'menu', null, { timeout: 5000 });
 
   // Deep links.
   await page.goto(`http://127.0.0.1:${port}/?chamber=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });

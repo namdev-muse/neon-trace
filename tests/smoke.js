@@ -1,9 +1,9 @@
-// Neon Trace v0.3.0 — smoke tests for the pure sim (physics.js).
+// Neon Trace v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CHAMBERS, chamberById, createRun, startRun, tapTile,
   solve, solveFrom, connectionsFor, rankFor, coresLit, computePowered,
-  computePowerFlow,
+  computePowerFlow, endlessChamber, endlessParams,
 } from '../physics.js';
 
 let passed = 0;
@@ -14,7 +14,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Trace ' + VERSION);
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 
 // --- connections -------------------------------------------------------------
 check('straight rot 0 connects W-E', JSON.stringify(connectionsFor('straight', 0)) === '[3,1]');
@@ -220,6 +220,43 @@ for (const c of CHAMBERS) {
     flow0.dist.size === fresh.powered.size);
   check('flow: dark cores have no distance at start',
     fresh.chamber.cores.every((c) => !flow0.dist.has(c.x + ',' + c.y)));
+}
+
+{
+  // M4 Endless Trace: seeded scaling chambers.
+  const a = endlessChamber(42, 5);
+  const b = endlessChamber(42, 5);
+  check('endless: same seed + depth generates the identical chamber',
+    JSON.stringify(a.tiles) === JSON.stringify(b.tiles) && a.parMoves === b.parMoves && a.budget === b.budget);
+  const c = endlessChamber(43, 5);
+  check('endless: a different seed generates a different chamber',
+    JSON.stringify(a.tiles) !== JSON.stringify(c.tiles));
+  for (let d = 1; d <= 8; d++) {
+    const ch = endlessChamber(7, d);
+    const P = endlessParams(d);
+    check(`endless depth ${d}: grid matches scaling params`, ch.cols === P.cols && ch.rows === P.rows,
+      `${ch.cols}x${ch.rows} vs ${P.cols}x${P.rows}`);
+    check(`endless depth ${d}: has a source and >=2 cores`, ch.sources.length === 1 && ch.cores.length >= 2,
+      `cores=${ch.cores.length}`);
+    check(`endless depth ${d}: budget sits just above par`, ch.budget > ch.parMoves && ch.budget - ch.parMoves <= 3,
+      `budget=${ch.budget} par=${ch.parMoves}`);
+    check(`endless depth ${d}: par inside the depth window`, ch.parMoves >= P.minPar && ch.parMoves <= 8 + d * 3,
+      `par=${ch.parMoves}`);
+    const run = createRun(ch);
+    check(`endless depth ${d}: starting state is NOT won`, run.phase === 'playing' && run.litCount < ch.cores.length);
+    const sol = solve(ch);
+    check(`endless depth ${d}: solver certifies par`, sol !== null && sol.moves === ch.parMoves,
+      sol ? `solver=${sol.moves} par=${ch.parMoves}` : 'no solution');
+    if (sol) {
+      for (const p of sol.path) tapTile(run, p.x, p.y);
+      check(`endless depth ${d}: solver path replay wins within budget`,
+        run.phase === 'won' && run.moves <= ch.budget, `phase=${run.phase} moves=${run.moves}/${ch.budget}`);
+    }
+  }
+  check('endless: grid grows with depth', endlessParams(8).cols > endlessParams(1).cols
+    && endlessParams(8).rows > endlessParams(1).rows);
+  check('endless: target cores grow with depth', endlessParams(7).targetCores > endlessParams(1).targetCores);
+  check('endless: chamber carries its seed/depth tag', a.endless && a.endless.seed === 42 && a.endless.depth === 5);
 }
 
 console.log(`smoke: ${passed}/${passed + failed} passed`);
