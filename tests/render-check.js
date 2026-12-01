@@ -1,4 +1,4 @@
-// Neon Trace v0.5.0 — headless browser render check.
+// Neon Trace v1.0.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M5 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chambers
@@ -130,7 +130,7 @@ try {
   check('no version text on the player-facing menu', !/v0\.[0-9]\.0|0\.[0-9]\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 chambers (M2)', await page.evaluate(() => window.__trace.chambers().length === 12));
-  check('hook reports version 0.5.0', await page.evaluate(() => window.__trace.version === '0.5.0'));
+  check('hook reports version 1.0.0', await page.evaluate(() => window.__trace.version === '1.0.0'));
   check('menu offers Endless Trace (M4)', await page.evaluate(() =>
     !!document.getElementById('btn-endless') && /Endless/.test(document.getElementById('btn-endless').textContent)));
   const demo1 = await page.evaluate(() => window.__trace.info());

@@ -1,4 +1,4 @@
-// Neon Trace v0.5.0 — smoke tests for the pure sim (physics.js).
+// Neon Trace v1.0.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CHAMBERS, chamberById, createRun, startRun, tapTile,
@@ -14,7 +14,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Trace ' + VERSION);
-check('version is 0.5.0', VERSION === '0.5.0', VERSION);
+check('version is 1.0.0', VERSION === '1.0.0', VERSION);
 
 // --- connections -------------------------------------------------------------
 check('straight rot 0 connects W-E', JSON.stringify(connectionsFor('straight', 0)) === '[3,1]');
