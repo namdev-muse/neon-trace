@@ -2,7 +2,7 @@
 
 A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to rotate them and route power from the source to every energy core before your moves run out. Connectivity routing is the skill — tees fork power, elbows turn it, and cores are loads that light but never pass power onward.
 
-**Status: v0.1.0 — M1 core (local build, sprint in flight).** 3 hand-crafted chambers with solver-verified pars, a live animated menu (the solver plays behind it), HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. The GitHub repo, Pages deploy and live FUN playtest land at the first milestone run of the sprint.
+**Status: v0.2.0 — M2 chamber craft, live.** 12 hand-crafted chambers with solver-verified pars in a strict difficulty curve, a live animated menu (the solver plays behind it), HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Play it: https://namdev-muse.github.io/neon-trace/
 
 ## How to play
 
@@ -13,13 +13,22 @@ A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to
 - Each rotation costs a move — run out of moves and the chamber fails. Winning on the final budgeted move still wins.
 - Score: clear 1000 + 500 per core + 100 per move remaining + time bonus. Best score and rank (S/A/B) are saved per chamber; clearing unlocks the next.
 
-## Chambers (M1 — 3 chambers)
+## Chambers (12)
 
 | # | Chamber | Cores | Par moves | Budget | Identity |
 |---|---------|-------|-----------|--------|----------|
 | 1 | First Trace | 2 | 7 | 8 | Teaching chamber — one tee forks to two cores |
 | 2 | Forked Path | 3 | 8 | 10 | Two tees: east fork + north branch + south core |
 | 3 | The Lattice | 3 | 10 | 12 | Cross spine with elbow branches north and south |
+| 4 | Double Fork | 3 | 11 | 13 | Two tees on one spine, branches bent north and south |
+| 5 | Serpentine | 3 | 12 | 14 | The wire bends twice before it forks |
+| 6 | Crossroads | 3 | 13 | 15 | One cross, three routes bent around it |
+| 7 | Twin Spines | 4 | 14 | 16 | Two spines off one cross, each with its own fork |
+| 8 | The Gauntlet | 4 | 15 | 17 | Long detour around the blocks, twin east cores |
+| 9 | Triple Fork | 4 | 16 | 18 | Cross plus a tee: three routes, none optional |
+| 10 | Labyrinth | 4 | 17 | 19 | Four cores hidden in successive bends |
+| 11 | Overload | 5 | 18 | 20 | Five cores off one cross — every branch at once |
+| 12 | Final Circuit | 5 | 19 | 21 | Three tees and a cross; spend nothing twice |
 
 ## Design rules
 
@@ -31,15 +40,15 @@ A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to
 ## Tech
 
 - Vanilla Canvas 2D, no build step, static files.
-- `physics.js` is a pure, deterministic simulation core (grid, rotation, power BFS, solver — no DOM/Canvas). `game.js` is the presentation layer (rendering, input, audio, feel, screen stack).
+- `physics.js` is a pure, deterministic simulation core (grid, rotation, power BFS, exact branch-and-bound solver with dominator + per-core Dijkstra lower bounds — no DOM/Canvas). `game.js` is the presentation layer (rendering, input, audio, feel, screen stack).
 - Web Audio synth SFX + generative music that lifts as cores light. Accessibility toggles: shake %, reduce flashing, text size, high contrast, plus a performance readout and an FPS guard.
 
 ## Tests
 
 ```sh
 npm test              # smoke + bot gates
-npm run smoke         # sim rules (61 checks)
-npm run bot           # anti-slop gates: solver clears all 3 chambers in
+npm run smoke         # sim rules (124 checks)
+npm run bot           # anti-slop gates: solver clears all 12 chambers in
                       # exactly par moves; no-input / spam-one-tile /
                       # random-tap bots fail
 npm run render-check  # headless Chromium: menu, tap routes power,

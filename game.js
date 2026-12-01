@@ -1,4 +1,4 @@
-// Neon Trace v0.1.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Trace v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 import {
   VERSION, CHAMBERS, chamberById, startRun, tapTile,
@@ -802,7 +802,7 @@ function frame(now) {
     draw(state.run, dt);
   } else if (state.phase === 'menu' || state.phase === 'chambers' || state.phase === 'howto' || state.phase === 'settings') {
     // Live attract demo: the solver plays each chamber behind the
-    // menu, cycling 1 -> 2 -> 3. The solution path is solved ONCE
+    // menu, cycling through all chambers. The solution path is solved ONCE
     // per chamber and replayed tap by tap — re-solving every step
     // would saturate the main thread on the largest chamber.
     if (!state.demoRun) {

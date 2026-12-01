@@ -1,4 +1,4 @@
-// Neon Trace v0.1.0 — pure simulation core (no DOM, no Canvas).
+// Neon Trace v0.2.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon circuit-routing puzzle: a power source sits on a grid of
 // wire tiles, cores and blockers. The ONE mechanic: tap a wire tile to
@@ -22,7 +22,7 @@
 // propagation and the solver give identical results for identical
 // inputs. No randomness in the sim itself.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const DIRS = [
   { name: 'N', x: 0, y: -1 },
@@ -172,6 +172,288 @@ export const CHAMBERS = [
       { x: 0, y: 6, type: 'elbow', rot: 1 },
     ],
     budget: 12, parMoves: 10, parTime: 120,
+  }),
+  parseChamber({
+    id: 4,
+    name: 'Double Fork',
+    hint: 'Two forks, three cores. Set the spine first, then the branches.',
+    accent: '#22e6ff',
+    cols: 6, rows: 6,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 0, y: 0, type: 'elbow', rot: 1 },
+      { x: 5, y: 0, type: 'straight', rot: 0 },
+      { x: 2, y: 1, type: 'elbow', rot: 3 },
+      { x: 3, y: 1, type: 'straight', rot: 3 },
+      { x: 4, y: 1, type: 'core' },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'straight', rot: 3 },
+      { x: 2, y: 3, type: 'tee', rot: 0 },
+      { x: 3, y: 3, type: 'straight', rot: 3 },
+      { x: 4, y: 3, type: 'tee', rot: 2 },
+      { x: 5, y: 3, type: 'core' },
+      { x: 4, y: 4, type: 'straight', rot: 0 },
+      { x: 0, y: 5, type: 'elbow', rot: 2 },
+      { x: 1, y: 5, type: 'block' },
+      { x: 4, y: 5, type: 'core' },
+      { x: 5, y: 5, type: 'block' },
+    ],
+    budget: 13, parMoves: 11, parTime: 150,
+  }),
+  parseChamber({
+    id: 5,
+    name: 'Serpentine',
+    hint: 'The wire bends twice before it forks. Follow the power, turn by turn.',
+    accent: '#ff3df0',
+    cols: 7, rows: 6,
+    tiles: [
+      { x: 0, y: 1, type: 'source' },
+      { x: 6, y: 0, type: 'elbow', rot: 0 },
+      { x: 1, y: 1, type: 'straight', rot: 3 },
+      { x: 2, y: 1, type: 'elbow', rot: 0 },
+      { x: 5, y: 1, type: 'block' },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 2, y: 3, type: 'tee', rot: 1 },
+      { x: 3, y: 3, type: 'straight', rot: 3 },
+      { x: 4, y: 3, type: 'tee', rot: 2 },
+      { x: 5, y: 3, type: 'straight', rot: 3 },
+      { x: 6, y: 3, type: 'core' },
+      { x: 1, y: 4, type: 'block' },
+      { x: 2, y: 4, type: 'straight', rot: 0 },
+      { x: 4, y: 4, type: 'straight', rot: 0 },
+      { x: 0, y: 5, type: 'straight', rot: 1 },
+      { x: 2, y: 5, type: 'core' },
+      { x: 4, y: 5, type: 'core' },
+    ],
+    budget: 14, parMoves: 12, parTime: 160,
+  }),
+  parseChamber({
+    id: 6,
+    name: 'Crossroads',
+    hint: 'The cross never rotates. Bend both branches around it.',
+    accent: '#b26bff',
+    cols: 7, rows: 7,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 6, y: 0, type: 'elbow', rot: 3 },
+      { x: 2, y: 1, type: 'elbow', rot: 3 },
+      { x: 3, y: 1, type: 'straight', rot: 3 },
+      { x: 4, y: 1, type: 'straight', rot: 3 },
+      { x: 5, y: 1, type: 'core' },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'straight', rot: 3 },
+      { x: 2, y: 3, type: 'cross' },
+      { x: 3, y: 3, type: 'straight', rot: 3 },
+      { x: 4, y: 3, type: 'straight', rot: 3 },
+      { x: 5, y: 3, type: 'straight', rot: 3 },
+      { x: 6, y: 3, type: 'core' },
+      { x: 2, y: 4, type: 'straight', rot: 0 },
+      { x: 2, y: 5, type: 'elbow', rot: 2 },
+      { x: 3, y: 5, type: 'straight', rot: 3 },
+      { x: 4, y: 5, type: 'core' },
+      { x: 0, y: 6, type: 'straight', rot: 0 },
+      { x: 6, y: 6, type: 'block' },
+    ],
+    budget: 15, parMoves: 13, parTime: 170,
+  }),
+  parseChamber({
+    id: 7,
+    name: 'Twin Spines',
+    hint: 'Two spines off one cross. Each carries a fork of its own.',
+    accent: '#22e6ff',
+    cols: 7, rows: 7,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 0, y: 0, type: 'block' },
+      { x: 3, y: 0, type: 'core' },
+      { x: 6, y: 0, type: 'straight', rot: 1 },
+      { x: 1, y: 1, type: 'elbow', rot: 3 },
+      { x: 2, y: 1, type: 'straight', rot: 3 },
+      { x: 3, y: 1, type: 'tee', rot: 0 },
+      { x: 4, y: 1, type: 'straight', rot: 3 },
+      { x: 5, y: 1, type: 'core' },
+      { x: 1, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'cross' },
+      { x: 2, y: 3, type: 'block' },
+      { x: 6, y: 3, type: 'elbow', rot: 1 },
+      { x: 1, y: 4, type: 'straight', rot: 0 },
+      { x: 1, y: 5, type: 'elbow', rot: 2 },
+      { x: 2, y: 5, type: 'straight', rot: 3 },
+      { x: 3, y: 5, type: 'tee', rot: 2 },
+      { x: 4, y: 5, type: 'straight', rot: 3 },
+      { x: 5, y: 5, type: 'core' },
+      { x: 3, y: 6, type: 'core' },
+      { x: 6, y: 6, type: 'block' },
+    ],
+    budget: 16, parMoves: 14, parTime: 180,
+  }),
+  parseChamber({
+    id: 8,
+    name: 'The Gauntlet',
+    hint: 'Blocks force the long way round. Trace the detour before you tap.',
+    accent: '#ff3df0',
+    cols: 8, rows: 7,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 0, y: 0, type: 'elbow', rot: 0 },
+      { x: 4, y: 0, type: 'core' },
+      { x: 7, y: 0, type: 'block' },
+      { x: 2, y: 1, type: 'elbow', rot: 3 },
+      { x: 3, y: 1, type: 'straight', rot: 3 },
+      { x: 4, y: 1, type: 'tee', rot: 1 },
+      { x: 5, y: 1, type: 'straight', rot: 3 },
+      { x: 6, y: 1, type: 'elbow', rot: 1 },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 6, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'straight', rot: 3 },
+      { x: 2, y: 3, type: 'elbow', rot: 1 },
+      { x: 4, y: 3, type: 'block' },
+      { x: 6, y: 3, type: 'tee', rot: 2 },
+      { x: 7, y: 3, type: 'core' },
+      { x: 6, y: 4, type: 'tee', rot: 2 },
+      { x: 7, y: 4, type: 'core' },
+      { x: 1, y: 5, type: 'block' },
+      { x: 4, y: 5, type: 'core' },
+      { x: 5, y: 5, type: 'straight', rot: 3 },
+      { x: 6, y: 5, type: 'elbow', rot: 2 },
+      { x: 7, y: 6, type: 'straight', rot: 0 },
+    ],
+    budget: 17, parMoves: 15, parTime: 190,
+  }),
+  parseChamber({
+    id: 9,
+    name: 'Triple Fork',
+    hint: 'One cross, three routes out. No route is optional.',
+    accent: '#b26bff',
+    cols: 8, rows: 7,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 5, y: 0, type: 'block' },
+      { x: 7, y: 0, type: 'elbow', rot: 2 },
+      { x: 2, y: 1, type: 'elbow', rot: 3 },
+      { x: 3, y: 1, type: 'straight', rot: 3 },
+      { x: 4, y: 1, type: 'core' },
+      { x: 6, y: 1, type: 'core' },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 6, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'straight', rot: 3 },
+      { x: 2, y: 3, type: 'cross' },
+      { x: 3, y: 3, type: 'straight', rot: 3 },
+      { x: 4, y: 3, type: 'tee', rot: 3 },
+      { x: 5, y: 3, type: 'straight', rot: 3 },
+      { x: 6, y: 3, type: 'elbow', rot: 1 },
+      { x: 2, y: 4, type: 'straight', rot: 0 },
+      { x: 4, y: 4, type: 'straight', rot: 0 },
+      { x: 2, y: 5, type: 'straight', rot: 0 },
+      { x: 4, y: 5, type: 'elbow', rot: 2 },
+      { x: 5, y: 5, type: 'core' },
+      { x: 0, y: 6, type: 'straight', rot: 1 },
+      { x: 2, y: 6, type: 'core' },
+      { x: 7, y: 6, type: 'block' },
+    ],
+    budget: 18, parMoves: 16, parTime: 200,
+  }),
+  parseChamber({
+    id: 10,
+    name: 'Labyrinth',
+    hint: 'Four cores hidden in the bends. Light them one route at a time.',
+    accent: '#22e6ff',
+    cols: 8, rows: 8,
+    tiles: [
+      { x: 0, y: 1, type: 'source' },
+      { x: 7, y: 0, type: 'elbow', rot: 1 },
+      { x: 1, y: 1, type: 'tee', rot: 3 },
+      { x: 2, y: 1, type: 'straight', rot: 3 },
+      { x: 3, y: 1, type: 'elbow', rot: 0 },
+      { x: 5, y: 1, type: 'block' },
+      { x: 1, y: 2, type: 'straight', rot: 0 },
+      { x: 3, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'core' },
+      { x: 3, y: 3, type: 'tee', rot: 2 },
+      { x: 4, y: 3, type: 'straight', rot: 3 },
+      { x: 5, y: 3, type: 'core' },
+      { x: 6, y: 3, type: 'core' },
+      { x: 3, y: 4, type: 'straight', rot: 0 },
+      { x: 6, y: 4, type: 'straight', rot: 0 },
+      { x: 3, y: 5, type: 'elbow', rot: 2 },
+      { x: 4, y: 5, type: 'tee', rot: 3 },
+      { x: 5, y: 5, type: 'straight', rot: 3 },
+      { x: 6, y: 5, type: 'elbow', rot: 1 },
+      { x: 4, y: 6, type: 'straight', rot: 0 },
+      { x: 0, y: 7, type: 'straight', rot: 0 },
+      { x: 4, y: 7, type: 'core' },
+      { x: 7, y: 7, type: 'block' },
+    ],
+    budget: 19, parMoves: 17, parTime: 210,
+  }),
+  parseChamber({
+    id: 11,
+    name: 'Overload',
+    hint: 'Five cores, one cross. Every branch must hold at once.',
+    accent: '#ff3df0',
+    cols: 8, rows: 8,
+    tiles: [
+      { x: 0, y: 4, type: 'source' },
+      { x: 0, y: 0, type: 'straight', rot: 1 },
+      { x: 4, y: 0, type: 'core' },
+      { x: 7, y: 0, type: 'elbow', rot: 0 },
+      { x: 4, y: 1, type: 'straight', rot: 0 },
+      { x: 2, y: 2, type: 'elbow', rot: 3 },
+      { x: 3, y: 2, type: 'straight', rot: 3 },
+      { x: 4, y: 2, type: 'tee', rot: 0 },
+      { x: 5, y: 2, type: 'straight', rot: 3 },
+      { x: 6, y: 2, type: 'core' },
+      { x: 2, y: 3, type: 'straight', rot: 0 },
+      { x: 1, y: 4, type: 'straight', rot: 3 },
+      { x: 2, y: 4, type: 'cross' },
+      { x: 3, y: 4, type: 'straight', rot: 3 },
+      { x: 4, y: 4, type: 'core' },
+      { x: 6, y: 4, type: 'block' },
+      { x: 2, y: 5, type: 'straight', rot: 0 },
+      { x: 2, y: 6, type: 'elbow', rot: 1 },
+      { x: 3, y: 6, type: 'straight', rot: 3 },
+      { x: 4, y: 6, type: 'tee', rot: 2 },
+      { x: 5, y: 6, type: 'straight', rot: 3 },
+      { x: 6, y: 6, type: 'core' },
+      { x: 4, y: 7, type: 'core' },
+      { x: 7, y: 7, type: 'block' },
+    ],
+    budget: 20, parMoves: 18, parTime: 220,
+  }),
+  parseChamber({
+    id: 12,
+    name: 'Final Circuit',
+    hint: 'The last circuit: three tees, one cross, five cores. Spend nothing twice.',
+    accent: '#b26bff',
+    cols: 9, rows: 8,
+    tiles: [
+      { x: 0, y: 3, type: 'source' },
+      { x: 2, y: 0, type: 'core' },
+      { x: 8, y: 0, type: 'elbow', rot: 2 },
+      { x: 2, y: 1, type: 'straight', rot: 0 },
+      { x: 4, y: 1, type: 'core' },
+      { x: 7, y: 1, type: 'core' },
+      { x: 2, y: 2, type: 'straight', rot: 0 },
+      { x: 4, y: 2, type: 'straight', rot: 0 },
+      { x: 7, y: 2, type: 'straight', rot: 0 },
+      { x: 1, y: 3, type: 'straight', rot: 3 },
+      { x: 2, y: 3, type: 'tee', rot: 3 },
+      { x: 3, y: 3, type: 'tee', rot: 1 },
+      { x: 4, y: 3, type: 'cross' },
+      { x: 5, y: 3, type: 'straight', rot: 3 },
+      { x: 6, y: 3, type: 'tee', rot: 3 },
+      { x: 7, y: 3, type: 'elbow', rot: 0 },
+      { x: 3, y: 4, type: 'straight', rot: 0 },
+      { x: 4, y: 4, type: 'block' },
+      { x: 6, y: 4, type: 'straight', rot: 0 },
+      { x: 3, y: 5, type: 'straight', rot: 0 },
+      { x: 6, y: 5, type: 'core' },
+      { x: 3, y: 6, type: 'core' },
+      { x: 6, y: 6, type: 'block' },
+      { x: 0, y: 7, type: 'straight', rot: 0 },
+      { x: 8, y: 7, type: 'block' },
+    ],
+    budget: 21, parMoves: 19, parTime: 240,
   }),
 ];
 
@@ -332,21 +614,35 @@ export function tapTile(run, x, y) {
 }
 
 // ---------------------------------------------------------------- solver
-// Uniform-cost search (BFS) over the rotation vector of rotatable
-// tiles. Actions: rotate one tile (+90°). Returns { moves, path }
-// where path is the sequence of {x, y} taps for the fewest moves from
-// the chamber's start rotations (solve) or from a live run's current
-// rotations (solveFrom), or null if unsolvable within budget. This is
-// the decision bot's brain: real search decisions, replayed through
-// the same tapTile() hook the player uses (tests/bot.js).
+// Exact minimum-tap solver: branch and bound over the rotation vector
+// of rotatable tiles. Actions: rotate one tile (+90°). Returns
+// { moves, path } — the fewest taps from the chamber's start rotations
+// (solve) or from a live run's current rotations (solveFrom) — or null
+// if unsolvable within budget. This is the decision bot's brain: real
+// search decisions, replayed through the same tapTile() hook the
+// player uses (tests/bot.js).
 //
-// States are base-4 integers (one digit per rotatable tile) with a
-// parent map for path reconstruction — no tile clones per node, so
-// the full 4^n space stays cheap for M1-sized chambers. Power is
-// checked against precomputed connection tables. Expansion is
-// ordered by powered-core count (best first within each depth level)
-// so the goal is typically found early; uniform cost keeps the
-// result minimal.
+// Why not plain BFS: the rotation space is 4^n and M2 chambers reach
+// n=15 with par 19 — level-order BFS exhausts memory long before it
+// proves a par (measured: OOM at 2GB on chamber 8). Taps commute, so
+// cost is additive per tile; two admissible lower bounds make the
+// search tiny in practice:
+//  - Dominator forced-taps bound: in the can-connect graph (adjacent
+//    power-carrying cells; cores are sinks), a tile that dominates a
+//    core must, in every winning vector, take power from a
+//    non-dominated neighbour and pass it toward that core. The min
+//    taps for each such tile to reach a rotation satisfying those
+//    side constraints sums to a lower bound. For the shipped
+//    tree-shaped chambers this bound equals par at the start state,
+//    certifying optimality without search.
+//  - Per-core Dijkstra bound: min additional taps to light the
+//    hardest single core (shortest path where entering a tile costs
+//    the taps to rotate it onto the path).
+// An upper-bound solution is constructed first (union of per-core
+// min-cost paths); DFS then proves nothing cheaper exists, or finds
+// better. Tiles that can never be powered are excluded from search.
+// A node cap guards pathological mid-run states: on cap, the best
+// solution found so far (usually the construction) is returned.
 
 const CONN_TABLE = {};
 for (const [type, base] of Object.entries(BASE_CONNECTIONS)) {
@@ -363,14 +659,8 @@ function encodeRots(rots) {
   return code;
 }
 
-function decodeRots(code, n) {
-  const rots = new Array(n);
-  for (let i = 0; i < n; i++) { rots[i] = code % 4; code = Math.floor(code / 4); }
-  return rots;
-}
-
-// Fast lit-core count for a rotation vector, without cloning tiles.
-function litCountForRots(chamber, rotIndexByCell, rots) {
+// Lit-core count + powered count for a rotation vector, no tile clones.
+function litInfoForRots(chamber, rotIndexByCell, rots) {
   const powered = new Set();
   const queue = [];
   for (const s of chamber.sources) {
@@ -399,51 +689,364 @@ function litCountForRots(chamber, rotIndexByCell, rots) {
   }
   let lit = 0;
   for (const c of chamber.cores) if (powered.has(c.x + ',' + c.y)) lit++;
-  return lit;
+  return { lit, poweredCount: powered.size };
 }
+
+// Min taps to rotate a tile from curRot to a rotation whose
+// connections include every side in `sides`. Infinity if impossible.
+function tileCostFor(type, curRot, sides) {
+  if (type === 'source' || type === 'core' || type === 'cross') return 0;
+  if (type === 'block' || type === 'empty') return Infinity;
+  let best = Infinity;
+  for (let r = 0; r < 4; r++) {
+    if (sides.every((s) => CONN_TABLE[type][r].includes(s))) {
+      const d = ((r - curRot) % 4 + 4) % 4;
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
+// Dijkstra over (cell, entrySide) states from the sources: min
+// additional taps to light each core from the given rotations.
+// Optionally also returns, per core, the required sides per tile
+// along one min-cost path (used to construct an upper-bound win).
+function coreCosts(chamber, rotIndexByCell, rots, wantPaths) {
+  const { cols, rows } = chamber;
+  const N = cols * rows;
+  const dist = new Array(N * 5).fill(Infinity);
+  const prev = wantPaths ? new Array(N * 5).fill(-1) : null;
+  const rotAt = (x, y) => {
+    const idx = rotIndexByCell.get(x + ',' + y);
+    return idx === undefined ? (chamber.tiles[y][x].rot || 0) : rots[idx];
+  };
+  for (const s of chamber.sources) dist[(s.y * cols + s.x) * 5 + 4] = 0;
+  const done = new Array(N * 5).fill(false);
+  for (;;) {
+    let best = Infinity, bi = -1;
+    for (let i = 0; i < N * 5; i++) if (!done[i] && dist[i] < best) { best = dist[i]; bi = i; }
+    if (bi === -1) break;
+    done[bi] = true;
+    const cell = Math.floor(bi / 5), e = bi % 5;
+    const ux = cell % cols, uy = Math.floor(cell / cols);
+    const uTile = chamber.tiles[uy][ux];
+    if (uTile.type === 'core') continue; // sink: no onward flow
+    for (let d = 0; d < 4; d++) {
+      const vx = ux + DIRS[d].x, vy = uy + DIRS[d].y;
+      if (vx < 0 || vy < 0 || vx >= cols || vy >= rows) continue;
+      const vTile = chamber.tiles[vy][vx];
+      if (vTile.type === 'block' || vTile.type === 'empty') continue;
+      const sides = e === 4 ? [d] : [e, d];
+      const c = tileCostFor(uTile.type, rotAt(ux, uy), sides);
+      if (!isFinite(c)) continue;
+      const vi = (vy * cols + vx) * 5 + oppositeDir(d);
+      if (dist[bi] + c < dist[vi]) { dist[vi] = dist[bi] + c; if (prev) prev[vi] = bi; }
+    }
+  }
+  const costs = chamber.cores.map((c) => {
+    let m = Infinity;
+    for (let e = 0; e < 4; e++) m = Math.min(m, dist[(c.y * cols + c.x) * 5 + e]);
+    return m;
+  });
+  let paths = null;
+  if (wantPaths) {
+    paths = chamber.cores.map((c) => {
+      let be = -1, bd = Infinity;
+      for (let e = 0; e < 4; e++) {
+        const dd = dist[(c.y * cols + c.x) * 5 + e];
+        if (dd < bd) { bd = dd; be = e; }
+      }
+      if (be === -1 || !isFinite(bd)) return null;
+      const required = new Map(); // "x,y" -> Set of dirs the tile must connect
+      let cur = (c.y * cols + c.x) * 5 + be;
+      while (cur !== -1) {
+        const cell = Math.floor(cur / 5);
+        const x = cell % cols, y = Math.floor(cell / cols);
+        const p = prev[cur];
+        if (p === -1) break;
+        const pcell = Math.floor(p / 5);
+        const px = pcell % cols, py = Math.floor(pcell / cols);
+        let d = -1;
+        for (let dd = 0; dd < 4; dd++) if (px + DIRS[dd].x === x && py + DIRS[dd].y === y) d = dd;
+        const pe = p % 5;
+        const key = px + ',' + py;
+        if (!required.has(key)) required.set(key, new Set());
+        required.get(key).add(d);
+        if (pe !== 4) required.get(key).add(pe);
+        const key2 = x + ',' + y;
+        if (!required.has(key2)) required.set(key2, new Set());
+        required.get(key2).add(oppositeDir(d));
+        cur = p;
+      }
+      return required;
+    });
+  }
+  return { costs, paths };
+}
+
+// Dominator side constraints per rotatable tile (see solver header).
+// Returns Map rotIndex -> array of side-sets; a winning rotation must
+// connect at least one side from each set.
+function buildForcedConstraints(chamber) {
+  const { cols, rows } = chamber;
+  const id = (x, y) => y * cols + x;
+  const isNode = (x, y) => {
+    const t = chamber.tiles[y][x].type;
+    return t !== 'block' && t !== 'empty';
+  };
+  const nodes = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (isNode(x, y)) nodes.push(id(x, y));
+  const nodeSet = new Set(nodes);
+  const SRC = cols * rows; // super-source
+  const succ = new Map(), pred = new Map();
+  const addEdge = (a, b) => {
+    if (!succ.has(a)) succ.set(a, []);
+    if (!pred.has(b)) pred.set(b, []);
+    succ.get(a).push(b); pred.get(b).push(a);
+  };
+  for (const s of chamber.sources) addEdge(SRC, id(s.x, s.y));
+  for (const n of nodes) {
+    const x = n % cols, y = Math.floor(n / cols);
+    if (chamber.tiles[y][x].type === 'core') continue; // sink: no outgoing
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].x, ny = y + DIRS[d].y;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      if (!nodeSet.has(id(nx, ny))) continue;
+      addEdge(n, id(nx, ny));
+    }
+  }
+  const all = [SRC, ...nodes];
+  const reach = new Set([SRC]);
+  const q = [SRC];
+  while (q.length) {
+    const u = q.pop();
+    for (const v of succ.get(u) || []) if (!reach.has(v)) { reach.add(v); q.push(v); }
+  }
+  // Dominators by iterative intersection (graph is tiny).
+  const dom = new Map();
+  for (const n of all) dom.set(n, n === SRC ? new Set([SRC]) : new Set(reach));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const n of all) {
+      if (n === SRC || !reach.has(n)) continue;
+      const ps = (pred.get(n) || []).filter((p) => reach.has(p));
+      if (!ps.length) continue;
+      let inter = new Set(dom.get(ps[0]));
+      for (const p of ps.slice(1)) inter = new Set([...inter].filter((x) => dom.get(p).has(x)));
+      inter.add(n);
+      if (inter.size !== dom.get(n).size || [...inter].some((x) => !dom.get(n).has(x))) {
+        dom.set(n, inter); changed = true;
+      }
+    }
+  }
+  const strictlyDominates = (a, b) => a !== b && dom.get(b) && dom.get(b).has(a);
+  function reachFrom(starts, removed) {
+    const seen = new Set();
+    const qq = [];
+    for (const s of starts) if (s !== removed) { seen.add(s); qq.push(s); }
+    while (qq.length) {
+      const u = qq.pop();
+      for (const v of succ.get(u) || []) if (v !== removed && !seen.has(v)) { seen.add(v); qq.push(v); }
+    }
+    return seen;
+  }
+  function canReach(target, removed) {
+    const seen = new Set([target]);
+    const qq = [target];
+    while (qq.length) {
+      const u = qq.pop();
+      for (const p of pred.get(u) || []) if (p !== removed && !seen.has(p)) { seen.add(p); qq.push(p); }
+    }
+    return seen;
+  }
+  const constraints = new Map();
+  chamber.rotatable.forEach((p, idx) => {
+    const t = id(p.x, p.y);
+    if (!reach.has(t)) { constraints.set(idx, []); return; }
+    const dominatedCores = chamber.cores.filter((c) => strictlyDominates(t, id(c.x, c.y)));
+    if (!dominatedCores.length) { constraints.set(idx, []); return; }
+    const sets = [];
+    const fromSrc = reachFrom([SRC], t);
+    const entry = new Set();
+    for (let d = 0; d < 4; d++) {
+      const nx = p.x + DIRS[d].x, ny = p.y + DIRS[d].y;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      if (fromSrc.has(id(nx, ny))) entry.add(d);
+    }
+    if (entry.size) sets.push(entry);
+    for (const c of dominatedCores) {
+      const toCore = canReach(id(c.x, c.y), t);
+      const s = new Set();
+      for (let d = 0; d < 4; d++) {
+        const nx = p.x + DIRS[d].x, ny = p.y + DIRS[d].y;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        if (toCore.has(id(nx, ny))) s.add(d);
+      }
+      if (s.size) sets.push(s);
+    }
+    constraints.set(idx, sets);
+  });
+  return constraints;
+}
+
+// Sum of per-tile min remaining taps to satisfy the dominator side
+// constraints. Admissible: every winning vector satisfies them and
+// taps are additive per tile.
+function forcedBound(chamber, constraints, rots) {
+  let sum = 0;
+  for (const [idx, sets] of constraints) {
+    if (!sets.length) continue;
+    const p = chamber.rotatable[idx];
+    const type = chamber.tiles[p.y][p.x].type;
+    let best = Infinity;
+    for (let r = 0; r < 4; r++) {
+      const conns = CONN_TABLE[type][r];
+      if (sets.every((s) => [...s].some((d) => conns.includes(d)))) {
+        const d = ((r - rots[idx]) % 4 + 4) % 4;
+        if (d < best) best = d;
+      }
+    }
+    if (!isFinite(best)) return Infinity;
+    sum += best;
+  }
+  return sum;
+}
+
+// Rotatable tiles that can ever be powered (reachable from a source
+// through can-connect edges). Tapping any other tile can never help,
+// so optimal solutions never tap them.
+function usefulRotatableIdx(chamber) {
+  const seen = new Set();
+  const queue = [];
+  for (const s of chamber.sources) { seen.add(s.x + ',' + s.y); queue.push(s); }
+  const canConnect = (x, y, d) => {
+    const t = chamber.tiles[y][x];
+    for (let r = 0; r < 4; r++) if (CONN_TABLE[t.type][r].includes(d)) return true;
+    return false;
+  };
+  while (queue.length) {
+    const cur = queue.shift();
+    if (chamber.tiles[cur.y][cur.x].type === 'core') continue;
+    for (let d = 0; d < 4; d++) {
+      if (!canConnect(cur.x, cur.y, d)) continue;
+      const nx = cur.x + DIRS[d].x, ny = cur.y + DIRS[d].y;
+      if (nx < 0 || ny < 0 || nx >= chamber.cols || ny >= chamber.rows) continue;
+      if (!canConnect(nx, ny, oppositeDir(d))) continue;
+      const key = nx + ',' + ny;
+      if (seen.has(key)) continue;
+      seen.add(key); queue.push({ x: nx, y: ny });
+    }
+  }
+  return chamber.rotatable
+    .map((p, i) => i)
+    .filter((i) => seen.has(chamber.rotatable[i].x + ',' + chamber.rotatable[i].y));
+}
+
+const solverCache = new WeakMap();
+function solverData(chamber) {
+  let data = solverCache.get(chamber);
+  if (!data) {
+    data = {
+      rotIndexByCell: new Map(chamber.rotatable.map((p, i) => [p.x + ',' + p.y, i])),
+      searchIdx: usefulRotatableIdx(chamber),
+      constraints: buildForcedConstraints(chamber),
+    };
+    solverCache.set(chamber, data);
+  }
+  return data;
+}
+
+const SOLVER_NODE_CAP = 1000000;
 
 function solveFromRotations(chamber, startRots, maxDepth) {
   const totalCores = chamber.cores.length;
-  const n = chamber.rotatable.length;
-  const rotIndexByCell = new Map(chamber.rotatable.map((p, i) => [p.x + ',' + p.y, i]));
-  const startCode = encodeRots(startRots);
-  if (litCountForRots(chamber, rotIndexByCell, startRots) === totalCores) {
+  const { rotIndexByCell, searchIdx, constraints } = solverData(chamber);
+
+  if (litInfoForRots(chamber, rotIndexByCell, startRots).lit === totalCores) {
     return { moves: 0, path: [] };
   }
-  const parent = new Map(); // code -> {prev, idx}
-  const visited = new Set([startCode]);
-  let frontier = [{ code: startCode, lit: litCountForRots(chamber, rotIndexByCell, startRots) }];
-  for (let depth = 1; depth <= maxDepth; depth++) {
-    const next = [];
-    frontier.sort((a, b) => b.lit - a.lit);
-    for (const node of frontier) {
-      const rots = decodeRots(node.code, n);
-      for (let i = 0; i < n; i++) {
-        const nextRots = [...rots];
-        nextRots[i] = (nextRots[i] + 1) % 4;
-        const code = encodeRots(nextRots);
-        if (visited.has(code)) continue;
-        visited.add(code);
-        parent.set(code, { prev: node.code, idx: i });
-        const lit = litCountForRots(chamber, rotIndexByCell, nextRots);
-        if (lit === totalCores) {
-          const path = [];
-          let cur = code;
-          while (cur !== startCode) {
-            const step = parent.get(cur);
-            path.push({ x: chamber.rotatable[step.idx].x, y: chamber.rotatable[step.idx].y });
-            cur = step.prev;
-          }
-          path.reverse();
-          return { moves: depth, path };
+
+  // Upper-bound construction: union of per-core min-cost paths.
+  let best = null;
+  {
+    const { costs, paths } = coreCosts(chamber, rotIndexByCell, startRots, true);
+    if (costs.every(isFinite) && paths.every(Boolean)) {
+      const required = new Map();
+      for (const p of paths) {
+        for (const [k, set] of p) {
+          if (!required.has(k)) required.set(k, new Set());
+          for (const d of set) required.get(k).add(d);
         }
-        next.push({ code, lit });
+      }
+      const targetRots = [...startRots];
+      let ok = true, total = 0;
+      const path = [];
+      for (const [k, set] of required) {
+        const idx = rotIndexByCell.get(k);
+        if (idx === undefined) continue;
+        const [x, y] = k.split(',').map(Number);
+        const type = chamber.tiles[y][x].type;
+        let bestR = -1, bestD = Infinity;
+        for (let r = 0; r < 4; r++) {
+          if ([...set].every((s) => CONN_TABLE[type][r].includes(s))) {
+            const d = ((r - startRots[idx]) % 4 + 4) % 4;
+            if (d < bestD) { bestD = d; bestR = r; }
+          }
+        }
+        if (bestR === -1) { ok = false; break; }
+        targetRots[idx] = bestR;
+        total += bestD;
+        for (let i = 0; i < bestD; i++) path.push({ x, y });
+      }
+      if (ok && total <= maxDepth
+        && litInfoForRots(chamber, rotIndexByCell, targetRots).lit === totalCores) {
+        best = { moves: total, path };
       }
     }
-    frontier = next;
-    if (frontier.length === 0) return null;
   }
-  return null;
+  const ub = () => (best ? best.moves : maxDepth + 1);
+
+  // DFS branch and bound: prove the construction optimal or beat it.
+  const seenAt = new Map(); // rotation code -> min taps visited
+  let nodes = 0;
+  const rots = [...startRots];
+  const path = [];
+
+  function dfs(g) {
+    if (nodes > SOLVER_NODE_CAP) return;
+    nodes++;
+    if (g >= ub()) return;
+    const { lit } = litInfoForRots(chamber, rotIndexByCell, rots);
+    if (lit === totalCores) { best = { moves: g, path: [...path] }; return; }
+    const hF = forcedBound(chamber, constraints, rots);
+    if (!isFinite(hF) || g + hF >= ub()) return;
+    const { costs } = coreCosts(chamber, rotIndexByCell, rots, false);
+    const hD = Math.max(...costs);
+    if (!isFinite(hD) || g + hD >= ub()) return;
+    const code = encodeRots(rots);
+    if (seenAt.has(code) && seenAt.get(code) <= g) return;
+    seenAt.set(code, g);
+    // Order candidate taps by resulting (lit cores, powered tiles).
+    const cands = [];
+    for (const i of searchIdx) {
+      rots[i] = (rots[i] + 1) % 4;
+      const r = litInfoForRots(chamber, rotIndexByCell, rots);
+      rots[i] = (rots[i] + 3) % 4;
+      cands.push({ i, lit: r.lit, pw: r.poweredCount });
+    }
+    cands.sort((a, b) => (b.lit - a.lit) || (b.pw - a.pw));
+    for (const c of cands) {
+      rots[c.i] = (rots[c.i] + 1) % 4;
+      path.push({ x: chamber.rotatable[c.i].x, y: chamber.rotatable[c.i].y });
+      dfs(g + 1);
+      path.pop();
+      rots[c.i] = (rots[c.i] + 3) % 4;
+      if (nodes > SOLVER_NODE_CAP) return;
+    }
+  }
+  dfs(0);
+  return best;
 }
 
 export function solve(chamber) {
