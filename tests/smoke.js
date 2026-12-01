@@ -1,8 +1,9 @@
-// Neon Trace v0.2.0 — smoke tests for the pure sim (physics.js).
+// Neon Trace v0.3.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CHAMBERS, chamberById, createRun, startRun, tapTile,
   solve, solveFrom, connectionsFor, rankFor, coresLit, computePowered,
+  computePowerFlow,
 } from '../physics.js';
 
 let passed = 0;
@@ -13,7 +14,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Trace ' + VERSION);
-check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('version is 0.3.0', VERSION === '0.3.0', VERSION);
 
 // --- connections -------------------------------------------------------------
 check('straight rot 0 connects W-E', JSON.stringify(connectionsFor('straight', 0)) === '[3,1]');
@@ -187,6 +188,38 @@ for (const c of CHAMBERS) {
   check('rank A: slack moves, brisk', rankFor(mk(1, 10)) === 'A');
   check('rank B: slack moves, slow', rankFor(mk(1, 999)) === 'B');
   check('rank null when not won', rankFor(startRun(1)) === null);
+}
+{
+  // M3 power-flow field: BFS distances + parent edges for pulses.
+  const run = startRun(1);
+  const sol = solve(run.chamber);
+  for (const p of sol.path) tapTile(run, p.x, p.y);
+  check('flow test: solved run is won', run.phase === 'won');
+  const flow = computePowerFlow(run.chamber, run.tiles);
+  const src = run.chamber.sources[0];
+  check('flow: source distance is 0 with no parent',
+    flow.dist.get(src.x + ',' + src.y) === 0 && !flow.parent.has(src.x + ',' + src.y));
+  check('flow: distances cover exactly the powered set',
+    flow.dist.size === run.powered.size && [...run.powered].every((k) => flow.dist.has(k)),
+    `flow=${flow.dist.size} powered=${run.powered.size}`);
+  let edgesOk = true;
+  for (const [key, parentKey] of flow.parent) {
+    const [x, y] = key.split(',').map(Number);
+    const [qx, qy] = parentKey.split(',').map(Number);
+    if (Math.abs(x - qx) + Math.abs(y - qy) !== 1) edgesOk = false;
+    if (flow.dist.get(key) !== flow.dist.get(parentKey) + 1) edgesOk = false;
+    if (run.tiles[qy][qx].type === 'core') edgesOk = false; // cores never forward
+  }
+  check('flow: parent edges are adjacent, +1 hop, never from a core', edgesOk);
+  check('flow: every lit core has a finite distance (pulses reach it)',
+    run.chamber.cores.every((c) => flow.dist.has(c.x + ',' + c.y)));
+  // Unsolved start: flow still matches powered (partial route).
+  const fresh = startRun(1);
+  const flow0 = computePowerFlow(fresh.chamber, fresh.tiles);
+  check('flow: start-state flow matches start-state powered',
+    flow0.dist.size === fresh.powered.size);
+  check('flow: dark cores have no distance at start',
+    fresh.chamber.cores.every((c) => !flow0.dist.has(c.x + ',' + c.y)));
 }
 
 console.log(`smoke: ${passed}/${passed + failed} passed`);

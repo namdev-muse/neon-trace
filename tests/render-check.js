@@ -1,6 +1,6 @@
-// Neon Trace v0.2.0 — headless browser render check.
+// Neon Trace v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
-// and asserts the M2 build by hook and by eye:
+// and asserts the M3 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chambers
 //     behind the menu), with no version/engine text anywhere the
 //     player can see, one clear primary Play action, and 12 chamber
@@ -128,7 +128,7 @@ try {
   check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 chambers (M2)', await page.evaluate(() => window.__trace.chambers().length === 12));
-  check('hook reports version 0.2.0', await page.evaluate(() => window.__trace.version === '0.2.0'));
+  check('hook reports version 0.3.0', await page.evaluate(() => window.__trace.version === '0.3.0'));
   const demo1 = await page.evaluate(() => window.__trace.info());
   check('live demo runs behind the menu (powered source, cores present)', demo1.poweredCount >= 1 && demo1.total >= 2, JSON.stringify(demo1));
   await page.waitForTimeout(4500);
@@ -179,15 +179,29 @@ try {
     tapResult.after.poweredCount > tapResult.before.poweredCount, JSON.stringify(tapResult));
   check('HUD moves counter follows the tap', await page.evaluate(() =>
     /Moves left 7/.test(document.getElementById('hud-moves').textContent)));
+  // M3: newly-powered flash + tap ring fire with the tap bundle.
+  const m3tap = await page.evaluate(() => window.__trace.feel());
+  check('M3 newly-powered flash fires when power extends (flash count > 0)',
+    m3tap.powerFlashCount > 0, JSON.stringify(m3tap));
+  check('M3 tap ring fires at the tapped tile', m3tap.tapRings >= 1, JSON.stringify(m3tap));
+  // M3: power-flow pulses stream along live routes (needs a drawn
+  // frame — wait for one; headless CPU starvation can delay rAF
+  // well past a fixed sleep, see probe notes in milestone-M3).
+  await page.waitForFunction(() => window.__trace.feel().pulsesAlive > 0, null, { timeout: 60000 });
+  const pulses = await page.evaluate(() => window.__trace.feel());
+  check('M3 power-flow pulses are alive on live routes', pulses.pulsesAlive > 0, JSON.stringify(pulses));
 
   // Denied tap names its reason (source never rotates).
   const denied = await page.evaluate(() => {
     const ok = window.__trace.tap(0, 2); // the source
     const toast = document.getElementById('hud-toast');
-    return { ok, toast: toast.textContent, hidden: toast.classList.contains('hidden'), deniedFx: window.__trace.feel().fxCounts.denied };
+    const feel = window.__trace.feel();
+    return { ok, toast: toast.textContent, hidden: toast.classList.contains('hidden'), deniedFx: feel.fxCounts.denied, trauma: feel.trauma, particles: feel.particlesAlive, rings: feel.tapRings };
   });
   check('tapping the source is denied with a named reason (never silence)',
     denied.ok === false && denied.deniedFx >= 1 && !denied.hidden && /never rotates/.test(denied.toast), JSON.stringify(denied));
+  check('M3 denied bundle includes shake + sparks + ring (full tier)',
+    denied.trauma > 0.05 && denied.particles >= 3 && denied.rings >= 1, JSON.stringify(denied));
 
   // Autopilot clears chamber 1 through real taps.
   await page.evaluate(() => window.__trace.startChamber(1));
@@ -199,6 +213,13 @@ try {
   check('complete screen shows the score', await page.evaluate(() => /Score \d/.test(document.getElementById('complete-score').textContent)));
   check('solve bundle fired (solve counter)', await page.evaluate(() => window.__trace.feel().fxCounts.solve >= 1));
   check('core bundle fired (core counter)', await page.evaluate(() => window.__trace.feel().fxCounts.core >= 1));
+  check('M3 music lifts with cores lit (2 cores: lift 4, 3 voices)', await page.evaluate(() => {
+    const a = window.__trace.audio();
+    return a.lift === 4 && a.voices === 3;
+  }), JSON.stringify(await page.evaluate(() => window.__trace.audio())));
+  check('M3 HUD tracks cores/score at clear', await page.evaluate(() =>
+    /Cores 2\/2/.test(document.getElementById('hud-cores').textContent) &&
+    /Score \d+/.test(document.getElementById('hud-score').textContent)));
   check('complete screen names the score parts', await page.evaluate(() =>
     /Clear \d+ \+ Cores \d+ \+ Efficiency \d+ \+ Time \d+ = \d+/.test(document.getElementById('complete-parts').textContent)),
     await page.evaluate(() => document.getElementById('complete-parts').textContent));
@@ -217,9 +238,21 @@ try {
   await page.waitForFunction(() => window.__trace.state.phase === 'playing', null, { timeout: 5000 });
   check('Enter resumes from pause', true);
 
+  // M3 fail bundle: waste chamber 1's budget on a decoy wire.
+  await page.evaluate(() => window.__trace.startChamber(1));
+  await page.waitForFunction(() => window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 1, null, { timeout: 5000 });
+  await page.evaluate(() => { for (let i = 0; i < 8; i++) window.__trace.tap(0, 4); });
+  await page.waitForFunction(() => window.__trace.state.phase === 'gameover', null, { timeout: 10000 });
+  check('M3 budget-fail bundle fired (fail counter + game-over screen)', await page.evaluate(() =>
+    window.__trace.feel().fxCounts.fail >= 1 &&
+    !document.getElementById('gameover').classList.contains('hidden') &&
+    /Out of Moves/.test(document.getElementById('gameover-title').textContent)));
+
   // Deep links.
   await page.goto(`http://127.0.0.1:${port}/?chamber=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 12, null, { timeout: 10000 });
+  // 60s: page boot under headless CPU starvation can exceed 10s late in
+  // this long run (observed 2026-12-01/02); the assertion is unchanged.
+  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 12, null, { timeout: 60000 });
   check('?chamber=12 jumps straight into chamber 12', true);
   await page.evaluate(() => window.__trace.autopilot(true));
   await page.waitForFunction(() => window.__trace.state.phase === 'complete', null, { timeout: 120000 });
@@ -248,7 +281,7 @@ try {
   // Portrait layout fits with the HUD visible.
   await page.setViewportSize({ width: 540, height: 1170 });
   await page.goto(`http://127.0.0.1:${port}/?chamber=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing', null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing', null, { timeout: 60000 });
   await page.waitForTimeout(1200);
   const portrait = await page.evaluate(() => {
     const i = window.__trace.info();
