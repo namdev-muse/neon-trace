@@ -1,13 +1,17 @@
-// Neon Trace v0.3.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Trace v0.4.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 // M3 feel & juice: power-flow pulses along live routes, newly-powered
 // tile flashes, full feedback bundles for every event (tap / core /
 // solve / fail / denied), HUD pulses, generative music that lifts
 // with cores lit, eased wire-spin animation.
+// M4 progression: Endless Trace — seeded scaling chambers (physics.js
+// endlessChamber), session score banked per clear, best score/depth
+// saved; per-chamber S/A/B ranks saved + shown on cards and the
+// complete screen.
 import {
-  VERSION, CHAMBERS, chamberById, startRun, tapTile,
+  VERSION, CHAMBERS, chamberById, startRun, createRun, tapTile,
   solve, solveFrom, rankFor, coresLit, connectionsFor, DIRS,
-  computePowerFlow,
+  computePowerFlow, endlessChamber,
 } from './physics.js';
 
 const SAVE_KEY = 'neon-trace-save-v1';
@@ -19,6 +23,8 @@ function defaultSave() {
     version: 1,
     best: {},
     unlocked: 1,
+    // M4: Endless Trace bests (score banked across a run, depths cleared).
+    endless: { bestScore: 0, bestDepth: 0 },
     settings: { volume: 0.8, shake: 1, music: true, sfx: true, flash: true, muted: false, textSize: 'normal', contrast: false },
   };
 }
@@ -28,7 +34,7 @@ function loadSave() {
     if (!raw) return defaultSave();
     const s = JSON.parse(raw);
     const d = defaultSave();
-    return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } };
+    return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) }, endless: { ...d.endless, ...(s.endless || {}) } };
   } catch { return defaultSave(); }
 }
 const save = loadSave();
@@ -134,6 +140,8 @@ function setMusic(on) {
 // ------------------------------------------------------------------ state
 const state = {
   phase: 'menu', // menu | chambers | howto | settings | playing | pause | complete | gameover
+  mode: 'campaign', // 'campaign' | 'endless' (M4)
+  endless: null, // { seed, depth, totalScore, cleared } while an Endless run is live
   chamberId: 1,
   run: null,
   demoRun: null,
@@ -219,7 +227,11 @@ function hudPulse(id) {
 
 function refreshMenu() {
   const cleared = Object.keys(save.best).length;
-  $('menu-best').textContent = cleared > 0 ? `${cleared} chamber${cleared === 1 ? '' : 's'} cleared` : 'No chambers cleared yet — Play starts Chamber 1.';
+  let text = cleared > 0 ? `${cleared} chamber${cleared === 1 ? '' : 's'} cleared` : 'No chambers cleared yet — Play starts Chamber 1.';
+  if (save.endless.bestScore > 0) {
+    text += ` · Endless best ${save.endless.bestScore} (depth ${save.endless.bestDepth})`;
+  }
+  $('menu-best').textContent = text;
 }
 function refreshChambers() {
   const grid = $('chamber-grid');
@@ -277,7 +289,11 @@ function beginRun(run) {
   showScreen(null);
   $('hud').classList.remove('hidden');
   updateHud();
-  toast(run.chamber.hint, 3400);
+  if (state.mode === 'endless' && state.endless) {
+    toast(`Endless · Depth ${state.endless.depth} — clear it to go deeper. ${run.chamber.hint}`, 3800);
+  } else {
+    toast(run.chamber.hint, 3400);
+  }
   if (save.settings.music) setMusic(true);
 }
 
@@ -285,11 +301,38 @@ function startChamber(id) {
   ensureAudio();
   const run = startRun(id);
   if (!run) return;
+  state.mode = 'campaign';
+  state.endless = null;
   beginRun(run);
 }
 
+// M4 Endless Trace: a seeded run of scaling chambers. Each clear
+// banks its score and descends to the next depth; running out of
+// moves ends the run. Best score/depth are saved live on every
+// clear so quitting mid-run never loses a banked best.
+function startEndless(seed) {
+  ensureAudio();
+  const s = (seed === undefined || seed === null)
+    ? (Math.floor(Math.random() * 0x7fffffff) >>> 0)
+    : (seed >>> 0);
+  state.mode = 'endless';
+  state.endless = { seed: s, depth: 1, totalScore: 0, cleared: 0 };
+  beginRun(createRun(endlessChamber(s, 1)));
+}
+
+function nextEndlessDepth() {
+  if (state.mode !== 'endless' || !state.endless) return;
+  state.endless.depth++;
+  beginRun(createRun(endlessChamber(state.endless.seed, state.endless.depth)));
+}
+
 function restartCurrent() {
-  startChamber(state.chamberId);
+  if (state.mode === 'endless' && state.endless) {
+    // Same seed + depth regenerates the identical chamber.
+    beginRun(createRun(endlessChamber(state.endless.seed, state.endless.depth)));
+  } else {
+    startChamber(state.chamberId);
+  }
 }
 
 function fireFailBundle(run) {
@@ -310,12 +353,21 @@ function endRun() {
   state.won = run.phase === 'won';
   if (run.phase === 'won') {
     const rank = rankFor(run);
-    const prev = save.best[run.chamber.id];
-    if (!prev || run.score > prev.score) {
-      save.best[run.chamber.id] = { score: run.score, moves: run.moves, time: Math.round(run.time * 10) / 10, rank };
+    if (state.mode === 'endless' && state.endless) {
+      // M4: bank the clear into the session; bests save immediately.
+      state.endless.totalScore += run.score;
+      state.endless.cleared++;
+      if (state.endless.totalScore > save.endless.bestScore) save.endless.bestScore = state.endless.totalScore;
+      if (state.endless.cleared > save.endless.bestDepth) save.endless.bestDepth = state.endless.cleared;
+      persist();
+    } else {
+      const prev = save.best[run.chamber.id];
+      if (!prev || run.score > prev.score) {
+        save.best[run.chamber.id] = { score: run.score, moves: run.moves, time: Math.round(run.time * 10) / 10, rank };
+      }
+      if (run.chamber.id >= save.unlocked) save.unlocked = Math.min(CHAMBERS.length, run.chamber.id + 1);
+      persist();
     }
-    if (run.chamber.id >= save.unlocked) save.unlocked = Math.min(CHAMBERS.length, run.chamber.id + 1);
-    persist();
     // Solve bundle: hit-stop + slow-mo + flash + zoom + shockwaves
     // + gold bursts on every core + the score as a number pop.
     feel.fxCounts.solve++;
@@ -334,20 +386,27 @@ function endRun() {
     setTimeout(() => {
       if (state.phase !== 'playing' || state.run !== run) return;
       state.phase = 'complete';
-      const isLast = run.chamber.id >= CHAMBERS.length;
+      const endless = state.mode === 'endless' && state.endless;
+      const isLast = !endless && run.chamber.id >= CHAMBERS.length;
       const rank = rankFor(run);
-      $('complete-title').textContent = isLast ? 'All Chambers Clear' : 'Chamber Clear';
+      $('complete-title').textContent = endless
+        ? `Depth ${state.endless.depth} Clear`
+        : (isLast ? 'All Chambers Clear' : 'Chamber Clear');
       $('complete-rank').textContent = 'RANK ' + rank;
       $('complete-rank').className = 'rank-' + rank;
-      $('complete-score').textContent = 'Score ' + run.score;
-      $('complete-detail').textContent = `${run.chamber.name} cleared in ${run.moves} moves (par ${run.chamber.parMoves})`;
+      $('complete-score').textContent = endless
+        ? `Score ${run.score} · Run total ${state.endless.totalScore}`
+        : 'Score ' + run.score;
+      $('complete-detail').textContent = endless
+        ? `Depth ${state.endless.depth} cleared in ${run.moves} moves (par ${run.chamber.parMoves}) · best run ${save.endless.bestScore}`
+        : `${run.chamber.name} cleared in ${run.moves} moves (par ${run.chamber.parMoves})`;
       const parts = run.scoreParts;
       $('complete-parts').textContent = parts
         ? `Clear ${parts.clear} + Cores ${parts.cores} + Efficiency ${parts.efficiency} + Time ${parts.time} = ${run.score}`
         : '';
       $('btn-next').classList.toggle('hidden', isLast);
       $('btn-next').disabled = isLast;
-      $('btn-next').textContent = 'Next Chamber';
+      $('btn-next').textContent = endless ? `Depth ${state.endless.depth + 1}` : 'Next Chamber';
       showScreen('complete');
       if (isLast) $('btn-complete-menu').focus();
     }, 1500);
@@ -356,9 +415,15 @@ function endRun() {
     setTimeout(() => {
       if (state.phase !== 'playing' || state.run !== run) return;
       state.phase = 'gameover';
-      $('gameover-title').textContent = 'Out of Moves';
-      $('gameover-detail').textContent = `${run.chamber.name}: no moves left. ${coresLit(run)}/${run.chamber.cores.length} cores lit in ${run.moves} moves. Score ${run.score}.`;
-      $('btn-retry').textContent = 'Try Again';
+      if (state.mode === 'endless' && state.endless) {
+        $('gameover-title').textContent = `Run Over — Depth ${state.endless.depth}`;
+        $('gameover-detail').textContent = `Out of moves at depth ${state.endless.depth}. ${state.endless.cleared} depth${state.endless.cleared === 1 ? '' : 's'} cleared · run score ${state.endless.totalScore} · best ${save.endless.bestScore} (depth ${save.endless.bestDepth}).`;
+        $('btn-retry').textContent = 'New Run';
+      } else {
+        $('gameover-title').textContent = 'Out of Moves';
+        $('gameover-detail').textContent = `${run.chamber.name}: no moves left. ${coresLit(run)}/${run.chamber.cores.length} cores lit in ${run.moves} moves. Score ${run.score}.`;
+        $('btn-retry').textContent = 'Try Again';
+      }
       showScreen('gameover');
     }, 1200);
   }
@@ -368,6 +433,10 @@ function quitToMenu() {
   state.phase = 'menu';
   state.run = null;
   state.autopilot = false;
+  // Leaving an Endless run ends the session (bests were saved on
+  // every clear, so nothing banked is lost).
+  state.mode = 'campaign';
+  state.endless = null;
   clearTransient();
   showScreen('menu');
 }
@@ -380,7 +449,9 @@ function updateHud(pulse = false) {
   const run = state.run;
   if (!run) return;
   // HUD shows current chamber state only (Tide lesson).
-  $('hud-chamber').textContent = `Chamber ${run.chamber.id}: ${run.chamber.name}`;
+  $('hud-chamber').textContent = (state.mode === 'endless' && state.endless)
+    ? `Endless · Depth ${state.endless.depth}`
+    : `Chamber ${run.chamber.id}: ${run.chamber.name}`;
   const coresEl = $('hud-cores');
   const coresText = `Cores ${coresLit(run)}/${run.chamber.cores.length}`;
   if (coresEl.textContent !== coresText) {
@@ -400,7 +471,11 @@ function updateHud(pulse = false) {
   fill.classList.toggle('warn', left <= 3 && left > 1);
   $('hud-time').textContent = `Time ${formatTime(run.time)}`;
   const scoreEl = $('hud-score');
-  const scoreText = `Score ${run.score}`;
+  // Endless HUD score = banked session total + this chamber's live score.
+  const shownScore = (state.mode === 'endless' && state.endless)
+    ? state.endless.totalScore + run.score
+    : run.score;
+  const scoreText = `Score ${shownScore}`;
   if (scoreEl.textContent !== scoreText) {
     scoreEl.textContent = scoreText;
     if (pulse) hudPulse('hud-score');
@@ -544,6 +619,7 @@ function bind(id, fn) {
   el.addEventListener('mouseenter', () => sfx.tick());
 }
 bind('btn-play', () => startChamber(Math.min(save.unlocked, CHAMBERS.length)));
+bind('btn-endless', () => startEndless());
 bind('btn-chambers', () => { state.phase = 'chambers'; showScreen('chambers'); });
 bind('btn-howto', () => { state.phase = 'howto'; showScreen('howto'); });
 bind('btn-settings', () => { state.phase = 'settings'; showScreen('settings'); });
@@ -554,9 +630,15 @@ bind('btn-pause', () => pauseGame());
 bind('btn-resume', () => resumeGame());
 bind('btn-restart', () => restartCurrent());
 bind('btn-quit', () => quitToMenu());
-bind('btn-next', () => startChamber(Math.min(state.chamberId + 1, CHAMBERS.length)));
+bind('btn-next', () => {
+  if (state.mode === 'endless') nextEndlessDepth();
+  else startChamber(Math.min(state.chamberId + 1, CHAMBERS.length));
+});
 bind('btn-complete-menu', () => quitToMenu());
-bind('btn-retry', () => startChamber(state.chamberId));
+bind('btn-retry', () => {
+  if (state.mode === 'endless') startEndless();
+  else startChamber(state.chamberId);
+});
 bind('btn-gameover-menu', () => quitToMenu());
 
 // Settings wiring.
@@ -1042,6 +1124,8 @@ function info() {
     phase: run.phase,
     cursor: { ...state.cursor },
     poweredCount: run.powered.size,
+    mode: state.mode,
+    endless: state.endless ? { ...state.endless } : null,
     layout: { cell: layout.cell, ox: layout.ox, oy: layout.oy, gw: layout.gw, gh: layout.gh, portrait: layout.portrait, W: canvas.width, H: canvas.height },
   };
 }
@@ -1068,6 +1152,8 @@ window.__trace = {
   }),
   audio: () => ({ ...audioState, musicOn: save.settings.music, lift: musicLift(), voices: musicVoices() }),
   startChamber,
+  startEndless,
+  nextEndlessDepth,
   tap: (x, y) => tryTap(x, y),
   autopilot: (on) => { state.autopilot = !!on; state.autopilotPath = []; state.autopilotTimer = 0; },
   pause: pauseGame,
@@ -1096,7 +1182,11 @@ state.demoTimer = 0.8;
 const params = new URLSearchParams(location.search);
 if (params.get('unlock') === '1') state.sessionUnlock = true;
 const deepChamber = parseInt(params.get('chamber') || '', 10);
-if (deepChamber >= 1 && deepChamber <= CHAMBERS.length) {
+if (params.get('endless') === '1') {
+  // Playtest path into Endless (seeded, so runs are reproducible).
+  const seedParam = parseInt(params.get('seed') || '', 10);
+  startEndless(Number.isFinite(seedParam) ? seedParam : 42);
+} else if (deepChamber >= 1 && deepChamber <= CHAMBERS.length) {
   state.sessionUnlock = true;
   startChamber(deepChamber);
 } else {

@@ -1,4 +1,4 @@
-// Neon Trace v0.3.0 — pure simulation core (no DOM, no Canvas).
+// Neon Trace v0.4.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon circuit-routing puzzle: a power source sits on a grid of
 // wire tiles, cores and blockers. The ONE mechanic: tap a wire tile to
@@ -22,7 +22,7 @@
 // propagation and the solver give identical results for identical
 // inputs. No randomness in the sim itself.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const DIRS = [
   { name: 'N', x: 0, y: -1 },
@@ -1108,4 +1108,189 @@ export function mulberry32(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// ---------------------------------------------------------------- endless
+// Endless Trace (M4): seeded scaling chambers. endlessChamber(seed,
+// depth) grows a wire tree from the source — the same tree shape the
+// hand-crafted chambers use (spine + branches, cores as leaves) —
+// with grid size, core count and tree length scaling with depth.
+// A no-shortcut growth rule (a new cell may touch only its parent
+// among tree cells) keeps the layout a clean tree: cores touch only
+// their branch tile and no alternate route weakens the puzzle (the
+// M2 design rule). Tile types come from tree degree (2 opposite =
+// straight, 2 corner = elbow, 3 = tee, 4 = cross); rotations start
+// scrambled off the solved state. The exact solver then certifies
+// par, and the budget sits just above it — the same anti-flail
+// tuning as the campaign (random taps spend the budget long before
+// luck aligns every wire). Deterministic: same seed + depth always
+// yields the same chamber. If generation ever exhausts its attempts
+// (tiny grids at high depth), it falls back to a re-scrambled clone
+// of a campaign chamber so Endless never dead-ends.
+
+const ENDLESS_ACCENTS = ['#22e6ff', '#ff3df0', '#b26bff', '#3dff8e', '#ffd23d'];
+const ENDLESS_HINTS = [
+  'Work outward from the source, core by core.',
+  'Every branch must reach its core. No route is optional.',
+  'Trace the detour before you tap.',
+  'Set the spine first, then the branches.',
+  'Spend nothing twice — the budget tightens as you descend.',
+];
+
+export function endlessParams(depth) {
+  const d = Math.max(1, Math.floor(depth) || 1);
+  const cols = Math.min(9, 5 + Math.floor((d - 1) / 2));
+  const rows = Math.min(8, 5 + Math.floor((d - 1) / 3));
+  const targetCores = Math.min(5, 2 + Math.floor((d - 1) / 2));
+  const targetCells = Math.min(cols * rows - 6, 9 + d * 2);
+  const slack = d <= 2 ? 3 : 2;
+  const minPar = 3 + d;
+  return { depth: d, cols, rows, targetCores, targetCells, slack, minPar };
+}
+
+function rotationForDirs(type, dirs) {
+  const want = new Set(dirs);
+  for (let r = 0; r < 4; r++) {
+    const conns = connectionsFor(type, r);
+    if (conns.length === want.size && conns.every((d) => want.has(d))) return r;
+  }
+  return 0;
+}
+
+function growEndlessTree(rng, cols, rows, targetCells) {
+  const src = { x: 0, y: Math.floor(rows / 2) };
+  const key = (x, y) => x + ',' + y;
+  const inTree = new Set([key(src.x, src.y)]);
+  const cells = [src];
+  const treeNeighbors = (x, y) => {
+    const out = [];
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DIRS[d].x, ny = y + DIRS[d].y;
+      if (inTree.has(key(nx, ny))) out.push(d);
+    }
+    return out;
+  };
+  let guard = 0;
+  while (cells.length < targetCells && guard++ < 600) {
+    const parent = cells[Math.floor(rng() * cells.length)];
+    const d = Math.floor(rng() * 4);
+    const nx = parent.x + DIRS[d].x, ny = parent.y + DIRS[d].y;
+    if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+    if (inTree.has(key(nx, ny))) continue;
+    // No-shortcut rule: the candidate may touch only its parent.
+    if (treeNeighbors(nx, ny).length !== 1) continue;
+    inTree.add(key(nx, ny));
+    cells.push({ x: nx, y: ny });
+  }
+  // Degree of each tree cell (dirs toward tree neighbours).
+  const dirsByKey = new Map();
+  for (const c of cells) dirsByKey.set(key(c.x, c.y), treeNeighbors(c.x, c.y));
+  return { src, cells, dirsByKey, inTree };
+}
+
+export function endlessChamber(seed, depth) {
+  const P = endlessParams(depth);
+  const rng = mulberry32(((seed >>> 0) ^ Math.imul(P.depth, 0x9E3779B9)) >>> 0);
+  const accent = ENDLESS_ACCENTS[(P.depth - 1) % ENDLESS_ACCENTS.length];
+  const hint = ENDLESS_HINTS[(P.depth - 1) % ENDLESS_HINTS.length];
+
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const { src, cells, dirsByKey, inTree } = growEndlessTree(rng, P.cols, P.rows, P.targetCells);
+    if (cells.length < 8) continue;
+    const leaves = cells.filter((c) => !(c.x === src.x && c.y === src.y) && dirsByKey.get(c.x + ',' + c.y).length === 1);
+    if (leaves.length < P.targetCores || leaves.length > P.targetCores + 2) continue;
+
+    const tiles = [];
+    let ok = true;
+    for (const c of cells) {
+      const dirs = dirsByKey.get(c.x + ',' + c.y);
+      if (c.x === src.x && c.y === src.y) { tiles.push({ x: c.x, y: c.y, type: 'source' }); continue; }
+      if (dirs.length === 1) { tiles.push({ x: c.x, y: c.y, type: 'core' }); continue; }
+      let type;
+      if (dirs.length === 2) type = (dirs[0] + 2) % 4 === dirs[1] ? 'straight' : 'elbow';
+      else if (dirs.length === 3) type = 'tee';
+      else if (dirs.length === 4) type = 'cross';
+      else { ok = false; break; }
+      const solvedRot = type === 'cross' ? 0 : rotationForDirs(type, dirs);
+      const offset = type === 'cross' ? 0 : 1 + Math.floor(rng() * 3); // 1..3: never starts solved on this tile
+      tiles.push({ x: c.x, y: c.y, type, rot: (solvedRot + offset) % 4 });
+    }
+    if (!ok) continue;
+
+    // Decoys: isolated wire tiles touching no tree cell (visual noise
+    // the player must learn to ignore, as in the campaign chambers).
+    const occupied = new Set(tiles.map((t) => t.x + ',' + t.y));
+    const decoyCount = 1 + Math.floor(rng() * 2);
+    for (let i = 0; i < decoyCount; i++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const x = Math.floor(rng() * P.cols), y = Math.floor(rng() * P.rows);
+        const k = x + ',' + y;
+        if (occupied.has(k)) continue;
+        let touchesTree = false;
+        for (let d = 0; d < 4; d++) if (inTree.has((x + DIRS[d].x) + ',' + (y + DIRS[d].y))) touchesTree = true;
+        if (touchesTree) continue;
+        tiles.push({ x, y, type: rng() < 0.5 ? 'elbow' : 'straight', rot: Math.floor(rng() * 4) });
+        occupied.add(k);
+        break;
+      }
+    }
+    // Blocks: inert obstacles on empty cells.
+    const blockCount = 1 + Math.floor(rng() * 2);
+    for (let i = 0; i < blockCount; i++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const x = Math.floor(rng() * P.cols), y = Math.floor(rng() * P.rows);
+        const k = x + ',' + y;
+        if (occupied.has(k)) continue;
+        tiles.push({ x, y, type: 'block' });
+        occupied.add(k);
+        break;
+      }
+    }
+
+    const chamber = parseChamber({
+      id: 1000 + P.depth,
+      name: 'Depth ' + P.depth,
+      hint,
+      accent,
+      cols: P.cols, rows: P.rows,
+      tiles,
+      budget: 999, parMoves: 0, parTime: 60,
+    });
+    // Start state must not already be won.
+    const start = createRun(chamber);
+    if (start.phase !== 'playing') continue;
+    const sol = solve(chamber);
+    // Par window: deep enough to be a real routing problem, capped so
+    // early depths stay approachable while later depths can grow.
+    if (!sol || sol.moves < P.minPar || sol.moves > 8 + P.depth * 3) continue;
+    chamber.parMoves = sol.moves;
+    chamber.budget = sol.moves + P.slack;
+    chamber.parTime = 45 + sol.moves * 8;
+    chamber.endless = { seed: seed >>> 0, depth: P.depth };
+    return chamber;
+  }
+
+  // Fallback (never expected): re-scramble a campaign chamber with
+  // the same rng so Endless always has a playable, solver-certified
+  // chamber. Deterministic in seed + depth.
+  const base = CHAMBERS[Math.min(CHAMBERS.length, P.depth) - 1];
+  const tiles = [];
+  for (const row of base.tiles) {
+    for (const t of row) {
+      if (t.type === 'empty') continue;
+      const rot = ROTATABLE.has(t.type) ? (t.rot + 1 + Math.floor(rng() * 3)) % 4 : t.rot;
+      tiles.push({ x: t.x, y: t.y, type: t.type, rot });
+    }
+  }
+  const chamber = parseChamber({
+    id: 1000 + P.depth, name: 'Depth ' + P.depth, hint, accent,
+    cols: base.cols, rows: base.rows, tiles,
+    budget: 999, parMoves: 0, parTime: 60,
+  });
+  const sol = solve(chamber) || { moves: base.parMoves };
+  chamber.parMoves = sol.moves;
+  chamber.budget = sol.moves + P.slack;
+  chamber.parTime = 45 + sol.moves * 8;
+  chamber.endless = { seed: seed >>> 0, depth: P.depth };
+  return chamber;
 }

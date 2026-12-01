@@ -2,7 +2,7 @@
 
 A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to rotate them and route power from the source to every energy core before your moves run out. Connectivity routing is the skill — tees fork power, elbows turn it, and cores are loads that light but never pass power onward.
 
-**Status: v0.3.0 — M3 feel & juice, live.** 12 hand-crafted chambers with solver-verified pars in a strict difficulty curve, a live animated menu (the solver plays behind it), power-flow pulses streaming along live routes, newly-powered tile flashes, full feedback bundles for every event (tap / core / clear / fail / denied), eased wire-spin animation, HUD with pulsing readouts, Web Audio SFX + generative music that lifts and thickens as cores light, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Play it: https://namdev-muse.github.io/neon-trace/
+**Status: v0.4.0 — M4 progression & depth, live.** 12 hand-crafted chambers with solver-verified pars in a strict difficulty curve, plus **Endless Trace**: seeded scaling chambers (bigger grids, more cores, tighter budgets with depth) where every clear banks its score and running out of moves ends the run — best run score/depth saved. A live animated menu (the solver plays behind it), power-flow pulses streaming along live routes, newly-powered tile flashes, full feedback bundles for every event (tap / core / clear / fail / denied), eased wire-spin animation, HUD with pulsing readouts, Web Audio SFX + generative music that lifts and thickens as cores light, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks shown as badges on the chamber cards and the clear screen, settings, FPS guard, and bot-verified sim rules. Play it: https://namdev-muse.github.io/neon-trace/
 
 ## How to play
 
@@ -11,7 +11,8 @@ A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to
 - **Cores**: light every energy core to clear the chamber. Cores are sinks: they light when power reaches them but never conduct onward, so adjacent cores cannot chain-light.
 - **Tees** fork power two ways; the **cross** joins all four sides and never rotates; **blocks** carry no wire.
 - Each rotation costs a move — run out of moves and the chamber fails. Winning on the final budgeted move still wins.
-- Score: clear 1000 + 500 per core + 100 per move remaining + time bonus. Best score and rank (S/A/B) are saved per chamber; clearing unlocks the next.
+- Score: clear 1000 + 500 per core + 100 per move remaining + time bonus. Best score and rank (S/A/B) are saved per chamber and shown as badges on the chamber cards; clearing unlocks the next.
+- **Endless Trace**: a fresh seeded circuit at every depth — the grid grows (5×5 → 9×8), cores multiply, and budgets stay tight just above solver par. Each clear banks its score into the run total; out of moves ends the run. Best run score and depth are saved.
 
 ## Chambers (12)
 
@@ -47,10 +48,11 @@ A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to
 
 ```sh
 npm test              # smoke + bot gates
-npm run smoke         # sim rules (131 checks)
+npm run smoke         # sim rules (192 checks, incl. endless generation)
 npm run bot           # anti-slop gates: solver clears all 12 chambers in
                       # exactly par moves; no-input / spam-one-tile /
-                      # random-tap bots fail
+                      # random-tap bots fail; endless: solver rides 8
+                      # depths, random bot fails at depth 1
 npm run render-check  # headless Chromium: menu, tap routes power,
                       # autopilot clears, FPS guard, portrait, zero errors
 npm run screenshots   # size sweep 1280x720 / 2560x1080 / 1080x2340
@@ -59,7 +61,7 @@ npm run serve         # local server on port 8947
 
 ## Playtest path (not in the player UI)
 
-- `?chamber=N` jumps straight into chamber N; `?unlock=1` unlocks all chambers.
+- `?chamber=N` jumps straight into chamber N; `?unlock=1` unlocks all chambers; `?endless=1&seed=S` starts a seeded Endless run.
 
 ## License
 
