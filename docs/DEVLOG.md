@@ -1,5 +1,21 @@
 # Neon Trace — devlog
 
+## v0.3.0 — M3 feel & juice (2026-12-01)
+
+The game now shows power moving, not just power present. Live at https://namdev-muse.github.io/neon-trace/.
+
+**What's new**:
+- Power-flow pulses: bright energy dots stream from the source along every live route toward the cores, phase-offset by BFS hop distance (new pure `computePowerFlow` in physics.js — distances + parent edges, cores receive but never forward), plus a flowing dash overlay on powered wires. Routing reads at a glance: you see where power is going, never where it should go.
+- Newly-powered flash: every tile that gains power on a tap flares white for ~0.4s, so a tap that extends the route visibly surges outward. Tiles that lose power simply go dark.
+- Full feedback tier for every event, all firing in the input frame: rotate (sound + wire spin + sparks + tap ring), core lit (sound + gold burst + shockwave + CORE pop + shake), chamber clear (hit-stop + slow-mo + flash + zoom + shockwaves + score pop), budget fail (buzz + red flash + shake + burst), denied (buzz + red sparks + shake + red ring + named reason — never silence).
+- HUD polish: cores/moves/score readouts pulse when they change; the moves bar warns amber at ≤3 left before turning magenta at ≤1. Pointer hover highlights the tile a tap would hit (position only, no oracle).
+- Generative music thickens with cores lit: melody only at 0 cores, +harmony at 1, +bass pulse at 2+, on top of the existing octave lift.
+- Wire-spin animation (eased cumulative quarter-turns) now also plays in the menu demo with flashes and rings, so the attract mode shows the same juice as play.
+
+**Gates**: smoke 131/131 (7 new flow checks: distances cover exactly the powered set, parent edges adjacent/+1 hop/never from a core); bot gates unchanged and passing on all 12; render check asserts every bundle counter, pulses alive, flashes, rings, music lift/voices, HUD tracking, and the fail path headlessly.
+
+**Honest limits**: pulses are presentational — the sim (run.powered) still decides what is live, and the flow field is recomputed from the same mutual-connection rule, so visuals cannot drift from rules. Par times still run tight under playtest-tool latency (M2 nit, unchanged); portrait framing bands remain an M5 item.
+
 ## v0.2.0 — M2 chamber craft (2026-12-01)
 
 Twelve chambers now: the full difficulty curve from First Trace (par 7) to Final Circuit (par 19), solver pars strictly increasing with no cliff. Live at https://namdev-muse.github.io/neon-trace/.
