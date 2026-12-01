@@ -1,5 +1,20 @@
 # Neon Trace — devlog
 
+## v0.5.0 — M5 polish & robustness (2026-12-02)
+
+Polish pass: the HUD now reads like a live instrument panel, not a scoreboard. Live at https://namdev-muse.github.io/neon-trace/.
+
+**What's new**:
+- HUD readability (Tide lesson): the HUD shows current run state only — chamber, cores lit now, moves left now, time now, score now — never a stale max or best (bests stay on the menu/cards). The hint line is dynamic current-state guidance ("2 cores to light" → "Low moves — plan the route" → "Last move — make it count"); it never names the next rotation.
+- Low-moves tension (M3 caveat): the moves readout itself warns — amber at ≤3 left, magenta pulse at ≤1 — plus a one-shot toast + warning blip as the budget closes to 3 and again at 1, so the endgame is felt.
+- S-rank transparency (M3/M4 caveat): the clear screen now names both S gates with actuals ("cleared in 7 moves (par 7) in 0:42 (S ≤ 1:00)"), and the HUD clock is gold while an S is still on, muted past par time, magenta in B territory (>1.5× par).
+- Portrait framing tuned: while playing in portrait the grid reserves 20% of the height for the stacked HUD pills (was 14%), so the chamber never slides under the HUD or the toast; menu demo framing unchanged.
+- Robustness asserted: the render check now covers accessibility toggles (large text + high contrast apply/persist/clear), the settings performance readout (fps + render scale + guard state), HUD current-only, low-moves warn/low, par-time transparency, and portrait grid-below-HUD. FPS guard (Surge pattern: DPR cap 2→1 under sustained <28fps) unchanged and re-asserted.
+
+**Gates**: smoke + bot unchanged (sim untouched — presentation only); render check extended with the M5 assertions above; size sweep at 1280×720 / 2560×1080 / 1080×2340 inspected by eye.
+
+**Honest limits**: deeper Endless depths remain bot-verified (solver rides 8 depths) rather than hand-verified past depth 2; par times still run tight under playtest-tool latency, which is exactly why the S gate is now printed instead of implied.
+
 ## v0.4.0 — M4 progression & depth (2026-12-02)
 
 Endless Trace is in: the campaign's routing skill now has a run-based mode with real stakes. Live at https://namdev-muse.github.io/neon-trace/.
