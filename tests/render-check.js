@@ -1,6 +1,6 @@
-// Neon Trace v0.4.0 — headless browser render check.
+// Neon Trace v0.5.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
-// and asserts the M3 build by hook and by eye:
+// and asserts the M5 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chambers
 //     behind the menu), with no version/engine text anywhere the
 //     player can see, one clear primary Play action, and 12 chamber
@@ -11,14 +11,16 @@
 //   - named denied cues: tapping the source names the reason (Tide
 //     lesson), never silence
 //   - the autopilot (solver, real taps) clears chamber 1 in the real
-//     browser; the complete screen shows score + parts + rank; the
-//     best score is saved; chamber 2 unlocks
+//     browser; the complete screen shows score + parts + rank + par
+//     time (S transparency); the best score is saved; chamber 2 unlocks
 //   - pause focuses Resume; Enter resumes
 //   - ?chamber=2 / ?chamber=12 jump straight into those chambers (the
 //     playtest path); chamber 12 is the last chamber (All Chambers Clear)
-//   - feel state returns to rest; shake/flash/music toggles work; the
+//   - M5: HUD shows current run state only (never best/max), low-moves
+//     warn/low classes + dynamic hint + time-vs-par colour, accessibility
+//     toggles (shake/flash/music/text/contrast) + settings perf readout,
 //     FPS guard steps the DPR cap down on a 2x-DPI page
-//   - portrait layout fits with the HUD visible
+//   - portrait layout fits with the HUD visible (grid below stacked HUD)
 //   - zero console errors and zero page errors
 //
 // Run: node tests/render-check.js (chromium headless shell).
@@ -125,10 +127,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.[0-9]\.0|0\.[0-9]\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 chambers (M2)', await page.evaluate(() => window.__trace.chambers().length === 12));
-  check('hook reports version 0.4.0', await page.evaluate(() => window.__trace.version === '0.4.0'));
+  check('hook reports version 0.5.0', await page.evaluate(() => window.__trace.version === '0.5.0'));
   check('menu offers Endless Trace (M4)', await page.evaluate(() =>
     !!document.getElementById('btn-endless') && /Endless/.test(document.getElementById('btn-endless').textContent)));
   const demo1 = await page.evaluate(() => window.__trace.info());
@@ -158,6 +160,17 @@ try {
   check('HUD is visible while playing', await page.evaluate(() => !document.getElementById('hud').classList.contains('hidden')));
   check('HUD clock shows run time (Time M:SS)', await page.evaluate(() =>
     /^Time \d+:\d{2}$/.test(document.getElementById('hud-time').textContent)));
+  // M5 HUD readability: current run state only — never a stale best/max
+  // in the HUD (Tide lesson); dynamic hint + time-vs-par colour live.
+  check('M5 HUD shows current state only (no best/max in HUD)', await page.evaluate(() => {
+    const hud = document.getElementById('hud').textContent;
+    return !/best|max/i.test(hud) && /Cores \d+\/\d+/.test(hud) && /Moves left \d+/.test(hud) && /Score \d+/.test(hud);
+  }), await page.evaluate(() => document.getElementById('hud').textContent.slice(0, 200)));
+  check('M5 dynamic hint names cores to light (current state, no oracle)', await page.evaluate(() =>
+    /cores to light|core to light/.test(document.getElementById('hud-hint').textContent)),
+    await page.evaluate(() => document.getElementById('hud-hint').textContent));
+  check('M5 time colour vs par is set (fast at start)', await page.evaluate(() =>
+    document.getElementById('hud-time').classList.contains('time-fast')));
   const audio = await page.evaluate(() => window.__trace.audio());
   check('music loop runs after Play (audio live, scheduler on)', audio.hasAudio && audio.musicOn && audio.musicPlaying, JSON.stringify(audio));
   check('chamber 1 starts unwon with cores dark', await page.evaluate(() => {
@@ -226,6 +239,11 @@ try {
     /Clear \d+ \+ Cores \d+ \+ Efficiency \d+ \+ Time \d+ = \d+/.test(document.getElementById('complete-parts').textContent)),
     await page.evaluate(() => document.getElementById('complete-parts').textContent));
   check('complete screen shows a rank', await page.evaluate(() => /RANK [SAB]/.test(document.getElementById('complete-rank').textContent)));
+  // M5 S-rank transparency: the clear screen names both S gates with
+  // actuals (moves vs par AND time vs par time).
+  check('M5 complete screen names par moves + par time (S transparency)', await page.evaluate(() =>
+    /moves \(par \d+\) in \d+:\d{2} \(S ≤ \d+:\d{2}\)/.test(document.getElementById('complete-detail').textContent)),
+    await page.evaluate(() => document.getElementById('complete-detail').textContent));
   check('best score saved and chamber 2 unlocked', await page.evaluate(() =>
     !!window.__trace.save.best[1] && window.__trace.save.unlocked >= 2));
 
@@ -330,6 +348,61 @@ try {
   });
   check('FPS guard steps the render scale down on demand', guard.before === 2 && guard.after === 1 && guard.fps.guardActive === true, JSON.stringify(guard));
 
+  // M5 polish & robustness: accessibility toggles, settings perf
+  // readout, low-moves tension.
+  const a11y = await page.evaluate(() => {
+    window.__trace.setTextSize('large');
+    window.__trace.setContrast(true);
+    const large = document.body.classList.contains('text-large');
+    const contrast = document.body.classList.contains('high-contrast');
+    const saved = JSON.parse(localStorage.getItem('neon-trace-save-v1'));
+    window.__trace.setTextSize('normal');
+    window.__trace.setContrast(false);
+    const cleared = !document.body.classList.contains('text-large') && !document.body.classList.contains('high-contrast');
+    return { large, contrast, savedLarge: saved.settings.textSize === 'large', savedContrast: saved.settings.contrast === true, cleared };
+  });
+  check('M5 accessibility toggles (large text + high contrast) apply + persist + clear',
+    a11y.large && a11y.contrast && a11y.savedLarge && a11y.savedContrast && a11y.cleared, JSON.stringify(a11y));
+  check('M5 settings performance readout shows fps + render scale', await page.evaluate(() =>
+    /fps · render scale/.test(document.getElementById('perf-readout').textContent)),
+    await page.evaluate(() => document.getElementById('perf-readout').textContent));
+  // Low-moves tension: spend chamber 1 down to 3 left (warn) then 1
+  // left (low) on a decoy wire; classes + hint + one-shot toasts fire.
+  await page.evaluate(() => window.__trace.startChamber(1));
+  await page.waitForFunction(() => window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 1, null, { timeout: 10000 });
+  const low3 = await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) window.__trace.tap(0, 4); // budget 8 -> 3 left
+    const moves = document.getElementById('hud-moves');
+    const toast = document.getElementById('hud-toast');
+    return {
+      text: moves.textContent,
+      warn: moves.classList.contains('moves-warn'),
+      hint: document.getElementById('hud-hint').textContent,
+      toast: toast.textContent, toastHidden: toast.classList.contains('hidden'),
+      warned: window.__trace.state.warnedLow3,
+    };
+  });
+  check('M5 low-moves warn at 3 left (class + hint + one-shot toast)',
+    /Moves left 3/.test(low3.text) && low3.warn && /Low moves/.test(low3.hint) && low3.warned && !low3.toastHidden && /3 moves left/.test(low3.toast),
+    JSON.stringify(low3));
+  const low1 = await page.evaluate(() => {
+    window.__trace.tap(0, 4); window.__trace.tap(0, 4); // -> 1 left
+    const moves = document.getElementById('hud-moves');
+    const toast = document.getElementById('hud-toast');
+    return {
+      text: moves.textContent,
+      low: moves.classList.contains('moves-low'),
+      hint: document.getElementById('hud-hint').textContent,
+      toast: toast.textContent, toastHidden: toast.classList.contains('hidden'),
+      warned: window.__trace.state.warnedLow1,
+    };
+  });
+  check('M5 low-moves low at 1 left (pulse class + hint + toast)',
+    /Moves left 1/.test(low1.text) && low1.low && /Last move/.test(low1.hint) && low1.warned && !low1.toastHidden && /Last move/.test(low1.toast),
+    JSON.stringify(low1));
+  await page.evaluate(() => window.__trace.quitToMenu());
+  await page.waitForFunction(() => window.__trace.state.phase === 'menu', null, { timeout: 5000 });
+
   // Portrait layout fits with the HUD visible.
   await page.setViewportSize({ width: 540, height: 1170 });
   await page.goto(`http://127.0.0.1:${port}/?chamber=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -343,6 +416,11 @@ try {
   check('portrait layout fits (grid inside viewport, HUD visible)',
     portrait.hudVisible && portrait.layout.ox >= 0 && portrait.layout.ox + portrait.layout.gw <= portrait.layout.W + 2,
     JSON.stringify(portrait));
+  // M5 portrait framing: while playing, the grid starts below the
+  // stacked HUD reserve (20% of height) — never under the pills.
+  check('M5 portrait grid sits below the stacked HUD (oy ≥ 20% H)',
+    portrait.layout.portrait && portrait.layout.oy >= portrait.layout.H * 0.19,
+    JSON.stringify(portrait.layout));
   await shot(page, 'portrait-gameplay.png');
 
   check('zero console/page errors', errors.length === 0, errors.join(' | '));

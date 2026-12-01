@@ -1,4 +1,4 @@
-// Neon Trace v0.4.0 — bot harness (anti-slop gates).
+// Neon Trace v0.5.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
