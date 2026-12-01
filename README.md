@@ -2,7 +2,7 @@
 
 A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to rotate them and route power from the source to every energy core before your moves run out. Connectivity routing is the skill — tees fork power, elbows turn it, and cores are loads that light but never pass power onward.
 
-**Status: v0.2.0 — M2 chamber craft, live.** 12 hand-crafted chambers with solver-verified pars in a strict difficulty curve, a live animated menu (the solver plays behind it), HUD, Web Audio SFX + generative music, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Play it: https://namdev-muse.github.io/neon-trace/
+**Status: v0.3.0 — M3 feel & juice, live.** 12 hand-crafted chambers with solver-verified pars in a strict difficulty curve, a live animated menu (the solver plays behind it), power-flow pulses streaming along live routes, newly-powered tile flashes, full feedback bundles for every event (tap / core / clear / fail / denied), eased wire-spin animation, HUD with pulsing readouts, Web Audio SFX + generative music that lifts and thickens as cores light, particles/trauma shake/hit-stop, per-chamber best scores with S/A/B clear ranks, settings, FPS guard, and bot-verified sim rules. Play it: https://namdev-muse.github.io/neon-trace/
 
 ## How to play
 
@@ -47,7 +47,7 @@ A 2D neon circuit-routing puzzle built with vanilla Canvas 2D. Tap wire tiles to
 
 ```sh
 npm test              # smoke + bot gates
-npm run smoke         # sim rules (124 checks)
+npm run smoke         # sim rules (131 checks)
 npm run bot           # anti-slop gates: solver clears all 12 chambers in
                       # exactly par moves; no-input / spam-one-tile /
                       # random-tap bots fail

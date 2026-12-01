@@ -49,7 +49,14 @@ body.high-contrast #hud .hud-left, body.high-contrast #hud .hud-center, body.hig
 .hud-center { align-items: center; min-width: 190px; }
 #hud-moves-bar { width: 190px; height: 10px; background: rgba(255,255,255,0.15); border: 1px solid var(--cyan); border-radius: 5px; overflow: hidden; }
 #hud-moves-fill { height: 100%; width: 100%; background: var(--gold); transition: width 0.15s; }
+#hud-moves-fill.warn { background: #ffb13d; }
 #hud-moves-fill.low { background: var(--magenta); }
+/* M3: HUD readouts pulse on change (cores/moves/score). */
+@keyframes hudPulse {
+  0% { transform: scale(1.22); color: var(--gold); }
+  100% { transform: scale(1); }
+}
+.hud-pulse { animation: hudPulse 0.35s ease-out; display: inline-block; }
 #hud-hint { color: var(--gold); font-size: 0.85em; }
 #hud-toast {
   position: fixed; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%);

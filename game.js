@@ -1,8 +1,13 @@
-// Neon Trace v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Trace v0.3.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
+// M3 feel & juice: power-flow pulses along live routes, newly-powered
+// tile flashes, full feedback bundles for every event (tap / core /
+// solve / fail / denied), HUD pulses, generative music that lifts
+// with cores lit, eased wire-spin animation.
 import {
   VERSION, CHAMBERS, chamberById, startRun, tapTile,
   solve, solveFrom, rankFor, coresLit, connectionsFor, DIRS,
+  computePowerFlow,
 } from './physics.js';
 
 const SAVE_KEY = 'neon-trace-save-v1';
@@ -77,20 +82,39 @@ function musicLift() {
   const cores = run ? coresLit(run) : 0;
   return cores === 0 ? 1 : cores === 1 ? 2 : 4;
 }
-function musicTick() {
-  if (!audioCtx || !save.settings.music || save.settings.muted) return;
-  const chord = CHORDS[Math.floor(musicStep / 4) % CHORDS.length];
-  const lift = musicLift();
-  const note = chord[musicStep % chord.length] * lift;
+function musicVoices() {
+  // M3: the arrangement thickens as cores light — melody only at 0,
+  // melody + harmony at 1, melody + harmony + bass pulse at 2+.
+  const run = state.run || state.demoRun;
+  const cores = run ? coresLit(run) : 0;
+  return cores === 0 ? 1 : cores === 1 ? 2 : 3;
+}
+function musicNote(freq, vol, dur = 0.5) {
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const g = audioCtx.createGain();
   osc.type = 'sine';
-  osc.frequency.value = note;
-  g.gain.setValueAtTime(0.05, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   osc.connect(g); g.connect(masterGain);
-  osc.start(t); osc.stop(t + 0.55);
+  osc.start(t); osc.stop(t + dur + 0.05);
+}
+function musicTick() {
+  if (!audioCtx || !save.settings.music || save.settings.muted) return;
+  const chord = CHORDS[Math.floor(musicStep / 4) % CHORDS.length];
+  const lift = musicLift();
+  const voices = musicVoices();
+  const note = chord[musicStep % chord.length] * lift;
+  musicNote(note, 0.05);
+  if (voices >= 2) {
+    // Harmony a third above the melody, quieter and shorter.
+    musicNote(note * 1.25, 0.028, 0.38);
+  }
+  if (voices >= 3 && musicStep % 4 === 0) {
+    // Bass pulse on the bar: the chord root an octave down.
+    musicNote(chord[0] * 0.5, 0.06, 0.7);
+  }
   musicStep++;
 }
 function setMusic(on) {
@@ -123,6 +147,8 @@ const state = {
   won: false,
   sessionUnlock: false,
   cursor: { x: 0, y: 0 },
+  hover: null, // {x,y} pointer cell (desktop readability; never an oracle)
+  prevPowered: new Set(), // powered keys before the last tap (flash diff)
 };
 const feel = {
   trauma: 0, timeScale: 1, slowMoT: 0, hitStopT: 0,
@@ -131,6 +157,13 @@ const feel = {
   // Visual tile rotations: cumulative quarter-turns per cell, eased
   // toward the sim rotation so wires spin instead of snapping.
   visTurns: new Map(), // "x,y" -> { turns, angle }
+  // M3: newly-powered tile flashes ("x,y" -> age seconds) so a tap
+  // that extends the route visibly surges power outward; tap rings
+  // ({x,y,t,color}) for rotate/denied feedback at the tapped tile.
+  powerFlash: new Map(),
+  tapRings: [],
+  // Power-flow pulse phase (seconds, advanced every frame).
+  pulseT: 0,
   // Cumulative feedback-bundle counters: every game event fires its
   // bundle within the same frame as the input; the render check
   // asserts these move so no event can silently go dead.
@@ -171,6 +204,17 @@ function clearTransient() {
   $('hud-toast').classList.add('hidden');
   clearTimeout(toast._t);
   feel.pops.length = 0;
+  feel.powerFlash.clear();
+  feel.tapRings.length = 0;
+}
+function hudPulse(id) {
+  // M3: HUD readouts pulse when their value changes so the eye catches
+  // the update without staring at the corner.
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove('hud-pulse');
+  void el.offsetWidth; // restart the CSS animation
+  el.classList.add('hud-pulse');
 }
 
 function refreshMenu() {
@@ -226,6 +270,8 @@ function beginRun(run) {
   state.autopilotPath = [];
   state.autopilotTimer = 0;
   state.cursor = { ...run.chamber.rotatable[0] };
+  state.hover = null;
+  state.prevPowered = new Set(run.powered);
   clearTransient();
   resetVisTurns(run);
   showScreen(null);
@@ -330,19 +376,35 @@ function formatTime(t) {
   const s = Math.floor(t);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
-function updateHud() {
+function updateHud(pulse = false) {
   const run = state.run;
   if (!run) return;
   // HUD shows current chamber state only (Tide lesson).
   $('hud-chamber').textContent = `Chamber ${run.chamber.id}: ${run.chamber.name}`;
-  $('hud-cores').textContent = `Cores ${coresLit(run)}/${run.chamber.cores.length}`;
+  const coresEl = $('hud-cores');
+  const coresText = `Cores ${coresLit(run)}/${run.chamber.cores.length}`;
+  if (coresEl.textContent !== coresText) {
+    coresEl.textContent = coresText;
+    if (pulse) hudPulse('hud-cores');
+  }
   const left = run.chamber.budget - run.moves;
-  $('hud-moves').textContent = `Moves left ${left}`;
+  const movesEl = $('hud-moves');
+  const movesText = `Moves left ${left}`;
+  if (movesEl.textContent !== movesText) {
+    movesEl.textContent = movesText;
+    if (pulse) hudPulse('hud-moves');
+  }
   const fill = $('hud-moves-fill');
   fill.style.width = `${Math.max(0, (left / run.chamber.budget) * 100)}%`;
   fill.classList.toggle('low', left <= 1);
+  fill.classList.toggle('warn', left <= 3 && left > 1);
   $('hud-time').textContent = `Time ${formatTime(run.time)}`;
-  $('hud-score').textContent = `Score ${run.score}`;
+  const scoreEl = $('hud-score');
+  const scoreText = `Score ${run.score}`;
+  if (scoreEl.textContent !== scoreText) {
+    scoreEl.textContent = scoreText;
+    if (pulse) hudPulse('hud-score');
+  }
 }
 
 // ------------------------------------------------------------------ input
@@ -356,32 +418,47 @@ function tryTap(x, y) {
   const run = state.run;
   if (!run || state.phase !== 'playing') return false;
   state.cursor = { x, y };
+  const beforePowered = state.prevPowered;
   const ok = tapTile(run, x, y);
   if (!ok) {
+    // Denied bundle (M3 full tier): buzz + red sparks + small shake +
+    // red tap ring + the named reason, all in the input frame —
+    // never silence (Tide lesson).
     feel.fxCounts.denied++;
     sfx.denied();
-    // Every denied tap names its reason — never silence (Tide lesson).
+    feel.trauma = Math.min(1, feel.trauma + 0.22);
+    burst(x + 0.5, y + 0.5, '#ff3df0', 8);
+    feel.tapRings.push({ x: x + 0.5, y: y + 0.5, t: 0, color: '#ff3df0' });
     toast(DENIED_TEXT[run.deniedReason] || 'Tap denied.');
     return false;
   }
-  // Tap bundle: sound + wire spin + spark puff at the tile, all in
-  // the same frame as input.
+  // Tap bundle: sound + wire spin + spark puff + tap ring at the
+  // tile, all in the same frame as input.
   feel.fxCounts.tap++;
   sfx.rotate();
   noteTapVisual(x, y);
   burst(x + 0.5, y + 0.5, '#7df2ff', 6);
+  feel.tapRings.push({ x: x + 0.5, y: y + 0.5, t: 0, color: '#7df2ff' });
+  // Newly-powered flash: every tile that just gained power flares so
+  // the surge reads instantly (and tiles that lost power simply go
+  // dark — the glow shows where power IS, never a prediction).
+  for (const key of run.powered) {
+    if (!beforePowered.has(key)) feel.powerFlash.set(key, 0);
+  }
+  state.prevPowered = new Set(run.powered);
   if (run.lastTap && run.lastTap.newlyLit.length > 0) {
     for (const idx of run.lastTap.newlyLit) {
       feel.fxCounts.core++;
       const c = run.chamber.cores[idx];
       burst(c.x + 0.5, c.y + 0.5, '#ffd23d', 18);
+      feel.shockwaves.push({ x: c.x + 0.5, y: c.y + 0.5, t: 0, life: 0.45 });
       feel.pops.push({ x: c.x + 0.5, y: c.y, text: 'CORE', t: 0 });
     }
     sfx.core();
     feel.trauma = Math.min(1, feel.trauma + 0.1);
     if (run.phase !== 'won') toast(`Core lit — ${coresLit(run)}/${run.chamber.cores.length}`);
   }
-  updateHud();
+  updateHud(true);
   if (run.phase !== 'playing') endRun();
   return true;
 }
@@ -404,6 +481,13 @@ canvas.addEventListener('pointerdown', (ev) => {
   const cell = cellFromEvent(ev);
   if (cell) tryTap(cell.x, cell.y);
 });
+canvas.addEventListener('pointermove', (ev) => {
+  // Hover highlight (M3 readability): shows which tile a tap would
+  // hit. It never suggests a rotation — position only, no oracle.
+  if (state.phase !== 'playing') { state.hover = null; return; }
+  state.hover = cellFromEvent(ev);
+});
+canvas.addEventListener('pointerleave', () => { state.hover = null; });
 
 window.addEventListener('keydown', (ev) => {
   ensureAudio();
@@ -571,11 +655,79 @@ function drawWires(run, tile, cx, cy, cell) {
     ctx.lineTo(cx + Math.cos(a) * cell * 0.5, cy + Math.sin(a) * cell * 0.5);
   }
   ctx.stroke();
+  // M3 power-flow: a bright flowing dash overlay on live wires so the
+  // route itself appears to carry energy (dashes travel outward).
+  if (powered) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = cell * 0.05;
+    ctx.setLineDash([cell * 0.18, cell * 0.22]);
+    ctx.lineDashOffset = -feel.pulseT * cell * 1.6;
+    ctx.beginPath();
+    for (const d of base) {
+      const a = DIR_ANGLES[d] + angle;
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * cell * 0.5, cy + Math.sin(a) * cell * 0.5);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+  // Newly-powered flash: tiles that just gained power flare white
+  // for ~0.4s so the surge is unmissable.
+  const flashAge = feel.powerFlash.get(tile.x + ',' + tile.y);
+  if (flashAge !== undefined && flashAge < 0.4) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = (1 - flashAge / 0.4) * 0.9;
+    ctx.lineWidth = cell * 0.2;
+    ctx.beginPath();
+    for (const d of base) {
+      const a = DIR_ANGLES[d] + angle;
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * cell * 0.5, cy + Math.sin(a) * cell * 0.5);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   // Centre hub.
   ctx.fillStyle = powered ? '#ffffff' : '#5555aa';
   ctx.beginPath();
   ctx.arc(cx, cy, cell * 0.09, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// M3: energy pulses travelling along live routes. Each powered tile
+// (except sources) receives power through its BFS parent edge; a
+// bright dot loops along that edge from parent centre to tile centre,
+// phase-offset by hop distance so pulses appear to stream outward
+// from the source toward the cores. Purely presentational — the sim
+// state (run.powered) decides which edges are live.
+let lastPulseCount = 0;
+function drawPowerPulses(run, px, py, cell) {
+  const flow = computePowerFlow(run.chamber, run.tiles);
+  let count = 0;
+  ctx.fillStyle = '#ffffff';
+  for (const [key, parentKey] of flow.parent) {
+    const [x, y] = key.split(',').map(Number);
+    const [qx, qy] = parentKey.split(',').map(Number);
+    const hops = flow.dist.get(key);
+    // Two pulses per edge, half a cycle apart; speed ~1.4 edges/sec.
+    for (let k = 0; k < 2; k++) {
+      const phase = (feel.pulseT * 1.4 - hops * 0.5 + k * 0.5) % 1;
+      const t = phase < 0 ? phase + 1 : phase;
+      const gx = (qx + 0.5) + ((x + 0.5) - (qx + 0.5)) * t;
+      const gy = (qy + 0.5) + ((y + 0.5) - (qy + 0.5)) * t;
+      const fade = Math.sin(t * Math.PI); // bright mid-edge, soft at hubs
+      ctx.globalAlpha = 0.25 + 0.75 * fade;
+      ctx.beginPath();
+      ctx.arc(px(gx), py(gy), Math.max(1.5, cell * 0.055), 0, Math.PI * 2);
+      ctx.fill();
+      count++;
+    }
+  }
+  ctx.globalAlpha = 1;
+  lastPulseCount = count;
+  return count;
 }
 
 function draw(run, dt) {
@@ -648,6 +800,8 @@ function draw(run, dt) {
       drawWires(run, t, px(t.x + 0.5), py(t.y + 0.5), cell);
     }
   }
+  // Power-flow pulses over the wires (under source/core glyphs).
+  drawPowerPulses(run, px, py, cell);
 
   // Sources (pulsing nodes).
   for (const s of chamber.sources) {
@@ -687,12 +841,31 @@ function draw(run, dt) {
     }
   });
 
+  // Hover highlight (playing only, under the keyboard cursor).
+  if (state.phase === 'playing' && state.run === run && state.hover) {
+    ctx.strokeStyle = 'rgba(125, 242, 255, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px(state.hover.x) + 5, py(state.hover.y) + 5, cell - 10, cell - 10);
+  }
   // Keyboard cursor (playing only).
   if (state.phase === 'playing' && state.run === run) {
     ctx.strokeStyle = '#ffd23d';
     ctx.lineWidth = 3;
     ctx.strokeRect(px(state.cursor.x) + 3, py(state.cursor.y) + 3, cell - 6, cell - 6);
   }
+
+  // Tap rings (rotate cyan / denied magenta) expanding from the tile.
+  for (const r of feel.tapRings) {
+    const k = r.t / 0.35;
+    if (k >= 1) continue;
+    ctx.globalAlpha = (1 - k) * 0.85;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(1, cell * 0.06 * (1 - k));
+    ctx.beginPath();
+    ctx.arc(px(r.x), py(r.y), cell * (0.18 + k * 0.42), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 
   // Shockwave rings (grid space).
   for (const s of feel.shockwaves) {
@@ -770,6 +943,16 @@ function frame(now) {
     feel.shockwaves[i].t += rawDt;
     if (feel.shockwaves[i].t >= feel.shockwaves[i].life) feel.shockwaves.splice(i, 1);
   }
+  // M3 timers: pulse phase, newly-powered flashes, tap rings.
+  feel.pulseT += rawDt;
+  for (const [key, age] of feel.powerFlash) {
+    if (age + rawDt >= 0.4) feel.powerFlash.delete(key);
+    else feel.powerFlash.set(key, age + rawDt);
+  }
+  for (let i = feel.tapRings.length - 1; i >= 0; i--) {
+    feel.tapRings[i].t += rawDt;
+    if (feel.tapRings[i].t >= 0.35) feel.tapRings.splice(i, 1);
+  }
 
   // Ease visual wire rotations toward their cumulative targets.
   for (const v of feel.visTurns.values()) {
@@ -823,8 +1006,13 @@ function frame(now) {
         state.demoTimer = 1.1;
       } else {
         const next = state.demoPath.shift();
+        const before = new Set(state.demoRun.powered);
         tapTile(state.demoRun, next.x, next.y);
         noteTapVisual(next.x, next.y);
+        for (const key of state.demoRun.powered) {
+          if (!before.has(key)) feel.powerFlash.set(key, 0);
+        }
+        feel.tapRings.push({ x: next.x + 0.5, y: next.y + 0.5, t: 0, color: '#7df2ff' });
         state.demoTimer = 0.8;
       }
     }
@@ -870,12 +1058,15 @@ window.__trace = {
     trauma: feel.trauma, timeScale: feel.timeScale, flashT: feel.flashT, flashMax: feel.flashMax,
     zoomT: feel.zoomT, slowMoT: feel.slowMoT, particlesAlive: feel.particles.length,
     pops: feel.pops.length, shockwaves: feel.shockwaves.length,
+    pulsesAlive: lastPulseCount,
+    powerFlashCount: feel.powerFlash.size,
+    tapRings: feel.tapRings.length,
     shakeSetting: save.settings.shake,
     shakeAmp: feel.trauma * feel.trauma * 14 * save.settings.shake,
     flashEnabled: save.settings.flash,
     fxCounts: { ...feel.fxCounts },
   }),
-  audio: () => ({ ...audioState, musicOn: save.settings.music, lift: musicLift() }),
+  audio: () => ({ ...audioState, musicOn: save.settings.music, lift: musicLift(), voices: musicVoices() }),
   startChamber,
   tap: (x, y) => tryTap(x, y),
   autopilot: (on) => { state.autopilot = !!on; state.autopilotPath = []; state.autopilotTimer = 0; },

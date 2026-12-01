@@ -1,4 +1,4 @@
-// Neon Trace v0.2.0 — pure simulation core (no DOM, no Canvas).
+// Neon Trace v0.3.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D neon circuit-routing puzzle: a power source sits on a grid of
 // wire tiles, cores and blockers. The ONE mechanic: tap a wire tile to
@@ -22,7 +22,7 @@
 // propagation and the solver give identical results for identical
 // inputs. No randomness in the sim itself.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const DIRS = [
   { name: 'N', x: 0, y: -1 },
@@ -496,6 +496,47 @@ export function litCoreCount(chamber, powered) {
   let n = 0;
   for (const c of chamber.cores) if (powered.has(c.x + ',' + c.y)) n++;
   return n;
+}
+
+// Power-flow field for the M3 pulse visuals: BFS distances from the
+// sources through mutually-connected wire ends (same traversal as
+// computePowered), plus the parent edge each tile receives power
+// through. Returns { dist: Map "x,y" -> hops, parent: Map "x,y" ->
+// "x,y" } — sources have dist 0 and no parent. Cores are sinks: they
+// receive a distance (pulses can travel INTO a lit core) but never
+// pass power onward, so no tile's parent is ever a core. Pure and
+// deterministic; the presentation layer animates pulses along the
+// parent edges so live routing reads as energy moving source→core.
+export function computePowerFlow(chamber, tiles) {
+  const dist = new Map();
+  const parent = new Map();
+  const queue = [];
+  for (const s of chamber.sources) {
+    const key = s.x + ',' + s.y;
+    if (!dist.has(key)) {
+      dist.set(key, 0);
+      queue.push(s);
+    }
+  }
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const curTile = tiles[cur.y][cur.x];
+    if (curTile.type === 'core') continue; // sink: receives, never forwards
+    const curKey = cur.x + ',' + cur.y;
+    for (const d of tileConnections(curTile)) {
+      const nx = cur.x + DIRS[d].x;
+      const ny = cur.y + DIRS[d].y;
+      if (nx < 0 || ny < 0 || nx >= chamber.cols || ny >= chamber.rows) continue;
+      const key = nx + ',' + ny;
+      if (dist.has(key)) continue;
+      const nextTile = tiles[ny][nx];
+      if (!tileConnections(nextTile).includes(oppositeDir(d))) continue;
+      dist.set(key, dist.get(curKey) + 1);
+      parent.set(key, curKey);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  return { dist, parent };
 }
 
 // ---------------------------------------------------------------- runs
