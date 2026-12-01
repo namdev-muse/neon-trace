@@ -1,4 +1,4 @@
-// Neon Trace v0.5.0 — game shell (Canvas 2D rendering, screens, feel).
+// Neon Trace v1.0.0 — game shell (Canvas 2D rendering, screens, feel).
 // Pure sim lives in physics.js; this file owns presentation + input.
 // M3 feel & juice: power-flow pulses along live routes, newly-powered
 // tile flashes, full feedback bundles for every event (tap / core /
