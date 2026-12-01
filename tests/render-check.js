@@ -1,9 +1,9 @@
-// Neon Trace v0.1.0 — headless browser render check.
+// Neon Trace v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
-// and asserts the M1 build by hook and by eye:
+// and asserts the M2 build by hook and by eye:
 //   - the menu renders over a LIVE demo (the solver plays chambers
 //     behind the menu), with no version/engine text anywhere the
-//     player can see, one clear primary Play action, and 3 chamber
+//     player can see, one clear primary Play action, and 12 chamber
 //     cards
 //   - Play starts chamber 1 with the HUD; tapping a wire rotates it
 //     (move counted, tap bundle fired) and power visibly routes
@@ -14,8 +14,8 @@
 //     browser; the complete screen shows score + parts + rank; the
 //     best score is saved; chamber 2 unlocks
 //   - pause focuses Resume; Enter resumes
-//   - ?chamber=2 / ?chamber=3 jump straight into those chambers (the
-//     playtest path); chamber 3 is the last chamber (All Chambers Clear)
+//   - ?chamber=2 / ?chamber=12 jump straight into those chambers (the
+//     playtest path); chamber 12 is the last chamber (All Chambers Clear)
 //   - feel state returns to rest; shake/flash/music toggles work; the
 //     FPS guard steps the DPR cap down on a 2x-DPI page
 //   - portrait layout fits with the HUD visible
@@ -125,10 +125,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('no version text on the player-facing menu', !/v0\.1\.0|0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('no version text on the player-facing menu', !/v0\.2\.0|0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
-  check('menu lists 3 chambers (M1)', await page.evaluate(() => window.__trace.chambers().length === 3));
-  check('hook reports version 0.1.0', await page.evaluate(() => window.__trace.version === '0.1.0'));
+  check('menu lists 12 chambers (M2)', await page.evaluate(() => window.__trace.chambers().length === 12));
+  check('hook reports version 0.2.0', await page.evaluate(() => window.__trace.version === '0.2.0'));
   const demo1 = await page.evaluate(() => window.__trace.info());
   check('live demo runs behind the menu (powered source, cores present)', demo1.poweredCount >= 1 && demo1.total >= 2, JSON.stringify(demo1));
   await page.waitForTimeout(4500);
@@ -141,10 +141,10 @@ try {
   await page.click('#btn-chambers');
   await page.waitForFunction(() => !document.getElementById('chambers').classList.contains('hidden'), null, { timeout: 5000 });
   await page.waitForTimeout(1200);
-  check('chamber select shows 3 chamber cards', await page.evaluate(() => document.querySelectorAll('#chamber-grid .level-card').length === 3));
-  check('chamber 1 unlocked, chambers 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('chamber select shows 12 chamber cards', await page.evaluate(() => document.querySelectorAll('#chamber-grid .level-card').length === 12));
+  check('chamber 1 unlocked, chambers 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#chamber-grid .level-card')];
-    return cards.length === 3 && !cards[0].disabled && cards[1].disabled && cards[2].disabled;
+    return cards.length === 12 && !cards[0].disabled && cards[1].disabled && cards[11].disabled;
   }));
   await shot(page, 'chambers-1280x720.png');
   await page.click('#btn-chambers-back');
@@ -218,9 +218,9 @@ try {
   check('Enter resumes from pause', true);
 
   // Deep links.
-  await page.goto(`http://127.0.0.1:${port}/?chamber=3`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 3, null, { timeout: 10000 });
-  check('?chamber=3 jumps straight into chamber 3', true);
+  await page.goto(`http://127.0.0.1:${port}/?chamber=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__trace && window.__trace.state.phase === 'playing' && window.__trace.state.chamberId === 12, null, { timeout: 10000 });
+  check('?chamber=12 jumps straight into chamber 12', true);
   await page.evaluate(() => window.__trace.autopilot(true));
   await page.waitForFunction(() => window.__trace.state.phase === 'complete', null, { timeout: 120000 });
   check('last chamber complete screen says All Chambers Clear', await page.evaluate(() =>

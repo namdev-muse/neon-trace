@@ -1,4 +1,4 @@
-// Neon Trace v0.1.0 — smoke tests for the pure sim (physics.js).
+// Neon Trace v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CHAMBERS, chamberById, createRun, startRun, tapTile,
@@ -13,7 +13,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Neon Trace ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
 
 // --- connections -------------------------------------------------------------
 check('straight rot 0 connects W-E', JSON.stringify(connectionsFor('straight', 0)) === '[3,1]');
@@ -28,7 +28,7 @@ check('block and empty connect nothing', connectionsFor('block', 0).length === 0
 check('rotation wraps around', JSON.stringify(connectionsFor('elbow', 4)) === '[0,1]' && JSON.stringify(connectionsFor('elbow', -1)) === '[3,0]');
 
 // --- chamber data sanity ------------------------------------------------------
-check('3 chambers defined (M1)', CHAMBERS.length === 3);
+check('12 chambers defined (M2)', CHAMBERS.length === 12);
 check('solver pars strictly increasing (difficulty curve)', CHAMBERS.every((c, i) => i === 0 || c.parMoves > CHAMBERS[i - 1].parMoves),
   CHAMBERS.map((c) => c.parMoves).join(','));
 for (const c of CHAMBERS) {
